@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
@@ -70,5 +71,22 @@ class TestWsMessaging {
         client.send(bytes2)
         assertThat(client.nextBinary()).isEqualTo(bytes1)
         assertThat(client.nextBinary()).isEqualTo(bytes2)
+    }
+
+    @Test
+    fun `binary message data can be kept after the handler returns`() {
+        val bytes = Random.nextBytes(4096)
+        val keptBuffers = ConcurrentLinkedQueue<ByteBuffer>()
+        wsTest({
+            it.routes.ws("/binary") { ws ->
+                ws.onBinaryMessage { ctx -> keptBuffers += ctx.data() }
+                ws.onMessage { ctx -> ctx.send(BufferUtil.toArray(keptBuffers.single()).contentEquals(bytes).toString()) }
+            }
+        }) {
+            val client = connect("/binary")
+            client.send(bytes)
+            client.send("check")
+            assertThat(client.nextMessage()).isEqualTo("true")
+        }
     }
 }
