@@ -20,6 +20,20 @@ import java.util.concurrent.TimeUnit
 class TestRateLimitPlugin {
 
     @Test
+    fun `a zero request limit rejects the first request`() = TestUtil.test(
+        Javalin.create { config ->
+            config.registerPlugin(RateLimitPlugin { })
+            config.routes.get("/zero") { ctx ->
+                ctx.with(RateLimitPlugin::class).requestPerTimeUnit(0, TimeUnit.HOURS)
+                ctx.result("OK")
+            }
+        }
+    ) { _, http ->
+        assertThat(http.get("/zero").httpCode()).isEqualTo(TOO_MANY_REQUESTS)
+        assertThat(http.get("/zero").httpCode()).isEqualTo(TOO_MANY_REQUESTS)
+    }
+
+    @Test
     fun `rate limiting kicks in when request limit is exceeded`() = TestUtil.test(
         Javalin.create { config ->
             config.registerPlugin(RateLimitPlugin { })
