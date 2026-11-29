@@ -212,7 +212,8 @@ open class JavalinServletContext(
 
 // this header is semicolon separated, like: "text/html; charset=UTF-8"
 fun getRequestCharset(ctx: Context) = ctx.req().getHeader(Header.CONTENT_TYPE)?.let { value ->
-    value.split(";").find { it.trim().startsWith("charset", ignoreCase = true) }?.let { it.split("=")[1].trim().removeSurrounding("\"") }
+    value.split(";").find { it.trim().startsWith("charset", ignoreCase = true) }
+        ?.split("=")?.getOrNull(1)?.trim()?.removeSurrounding("\"")?.takeIf { it.isNotEmpty() }
 }
 
 fun splitKeyValueStringAndGroupByKey(string: String, charset: String): Map<String, List<String>> =
