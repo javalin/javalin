@@ -140,11 +140,7 @@ class JettyServer(private val cfg: JavalinState) {
             throw JavalinException(e)
         }
         JavalinLogger.info("Javalin has stopped")
-        try {
-            eventManager.fireEvent(JavalinLifecycleEvent.SERVER_STOPPED)
-        } finally {
-            cfg.shutdownOwnedExecutors()
-        }
+        eventManager.fireEvent(JavalinLifecycleEvent.SERVER_STOPPED)
     }
 
     private fun Handler?.attachHandler(servletContextHandler: ServletContextHandler) = when {

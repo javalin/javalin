@@ -19,7 +19,7 @@ class RateLimitPlugin(userConfig: Consumer<Config>? = null) : ContextPlugin<Rate
     private val executor: ScheduledExecutorService = ConcurrencyUtil.newSingleThreadScheduledExecutor(pluginConfig.executorName)
 
     override fun onInitialize(state: JavalinState) {
-        state.registerOwnedExecutor(executor)
+        state.events.serverStopped { executor.shutdownNow() }
     }
 
     override fun createExtension(context: Context): Extension = Extension(context)

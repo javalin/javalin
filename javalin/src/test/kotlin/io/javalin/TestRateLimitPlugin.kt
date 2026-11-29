@@ -170,4 +170,29 @@ class TestRateLimitPlugin {
         assertThat(http.get("/", mapOf("X-Forwarded-For" to "1.2.3.4")).httpCode()).isEqualTo(OK)
         assertThat(http.get("/", mapOf("X-Forwarded-For" to "5.6.7.8")).httpCode()).isEqualTo(OK)
     }
+
+    @Test
+    fun `rate limit executor thread is shut down when server stops`() {
+        val executorName = "TestRateLimitStop-${System.nanoTime()}"
+        val app = Javalin.create { config ->
+            config.registerPlugin(RateLimitPlugin { it.executorName = executorName })
+            config.routes.get("/") { ctx ->
+                ctx.with(RateLimitPlugin::class).requestPerTimeUnit(10, TimeUnit.MINUTES)
+                ctx.result("OK")
+            }
+        }.start(0)
+
+        val http = io.javalin.testing.HttpUtil(app.port())
+        assertThat(http.getBody("/")).isEqualTo("OK")
+
+        assertThat(Thread.getAllStackTraces().keys.any { it.isAlive && it.name.startsWith(executorName) }).isTrue()
+
+        app.stop()
+
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (Thread.getAllStackTraces().keys.any { it.isAlive && it.name.startsWith(executorName) } && System.nanoTime() < deadline) {
+            Thread.sleep(20)
+        }
+        assertThat(Thread.getAllStackTraces().keys.none { it.isAlive && it.name.startsWith(executorName) }).isTrue()
+    }
 }
