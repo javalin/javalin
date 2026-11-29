@@ -83,7 +83,7 @@ class RateLimitPlugin(userConfig: Consumer<Config>? = null) : ContextPlugin<Rate
         fun incrementCounter(ctx: Context, requestLimit: Int) {
             keyToRequestCount.compute(keyFunction(ctx)) { _, count ->
                 when {
-                    count == null -> 1
+                    count == null -> if (requestLimit > 0) 1 else throw exceptionFunction(requestLimit, timeUnit)
                     count < requestLimit -> count + 1
                     else -> throw exceptionFunction(requestLimit, timeUnit)
                 }
