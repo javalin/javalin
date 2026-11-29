@@ -78,6 +78,38 @@ class MicrometerPluginTest {
     }
 
     @Test
+    fun `exceptionHandler does not leak exception name header when tagExceptionName is false`() =
+        JavalinTest.test(setupApp(tagExceptionName = false)) { app, http ->
+            app.unsafe.routes.get("/boom") { throw IllegalArgumentException("boom") }
+            val response = http.get("/boom")
+            assertThat(response.code).isEqualTo(500)
+            assertThat(response.headers().get("__micrometer_exception_name")).isNull()
+        }
+
+    @Test
+    fun `exceptionHandler does not leak exception name header when response is committed`() =
+        JavalinTest.test(setupApp(tagExceptionName = true)) { app, http ->
+            app.unsafe.routes.get("/boom") { throw IllegalArgumentException("boom") }
+            app.unsafe.routes.exception(IllegalArgumentException::class.java) { e, ctx ->
+                MicrometerPlugin.exceptionHandler.handle(e, ctx)
+                ctx.result("error")
+                ctx.res().flushBuffer()
+            }
+            val response = http.get("/boom")
+            assertThat(response.code).isEqualTo(500)
+            assertThat(response.headers().get("__micrometer_exception_name")).isNull()
+            val timerCount = meterRegistry.get("http.server.requests")
+                .tag("uri", "/boom")
+                .tag("method", "GET")
+                .tag("exception", "IllegalArgumentException")
+                .tag("status", "500")
+                .tag("outcome", "SERVER_ERROR")
+                .timer()
+                .count()
+            assertThat(timerCount).isEqualTo(1L)
+        }
+
+    @Test
     fun `redirect metrics`() = JavalinTest.test(setupApp(), followRedirectsConfig) { app, http ->
         val requestCount = (2..9).random()
         app.unsafe.routes.get("/hello") { it.result("Hello") }
@@ -299,6 +331,7 @@ class MicrometerPluginTest {
     }
 
     private fun setupApp(
+        tagExceptionName: Boolean = true,
         tagRedirectPaths: Boolean = false,
         tagNotFoundMappedPaths: Boolean = false,
         autoGenerateEtags: Boolean? = null,
@@ -309,7 +342,7 @@ class MicrometerPluginTest {
         config.registerPlugin(MicrometerPlugin {
             it.registry = meterRegistry
             it.tags = customTags
-            it.tagExceptionName = true
+            it.tagExceptionName = tagExceptionName
             it.tagRedirectPaths = tagRedirectPaths
             it.tagNotFoundMappedPaths = tagNotFoundMappedPaths
         })
