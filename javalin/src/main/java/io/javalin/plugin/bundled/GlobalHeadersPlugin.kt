@@ -99,7 +99,7 @@ class GlobalHeadersConfig {
      */
     @Deprecated("This is an obsolete directive that no longer works in modern browsers.")
     fun xFrameOptions(domain: String) {
-        headers[Header.X_FRAME_OPTIONS] = "allow-from: $domain"
+        headers[Header.X_FRAME_OPTIONS] = "ALLOW-FROM $domain"
     }
 
     /**
