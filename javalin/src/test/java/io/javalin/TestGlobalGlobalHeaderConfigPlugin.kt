@@ -59,8 +59,8 @@ class TestGlobalGlobalHeaderConfigPlugin {
 
     @Test
     fun `header values X-Frame-Options allow-from`() {
-        globalHeadersConfig.xFrameOptions("web.de")
-        assertThat(globalHeadersConfig.headers).containsEntry(Header.X_FRAME_OPTIONS, "allow-from: web.de")
+        globalHeadersConfig.xFrameOptions("https://trusted.example")
+        assertThat(globalHeadersConfig.headers).containsEntry(Header.X_FRAME_OPTIONS, "ALLOW-FROM https://trusted.example")
     }
 
     @Test
