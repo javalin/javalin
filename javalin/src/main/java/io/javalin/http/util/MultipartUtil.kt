@@ -56,14 +56,9 @@ object MultipartUtil {
 
     fun fieldMap(req: HttpServletRequest, multipartConfig: MultipartConfig): Map<String, List<String>> =
         req.processParts(multipartConfig) { parts, size ->
-            parts.associateTo(HashMap(size)) { it.name to getPartValue(req, it.name, multipartConfig) }
-        }
-
-    private fun getPartValue(req: HttpServletRequest, partName: String, multipartConfig: MultipartConfig): List<String> =
-        req.processParts(multipartConfig) { parts, size ->
             parts
-                .filter { isField(it) && it.name == partName }
-                .mapTo(ArrayList(size)) { part -> part.inputStream.use { it.readBytes().toString(UTF_8) } }
+                .filter(::isField)
+                .groupByTo(HashMap(size), { it.name }, { part -> part.inputStream.use { it.readBytes().toString(UTF_8) } })
         }
 
     private fun isField(filePart: Part): Boolean =
