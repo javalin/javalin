@@ -187,6 +187,29 @@ class TestValidation {
     }
 
     @Test
+    fun `hasValue recognizes non-collection typed values before and after get`() {
+        listOf<Any>(0, false, "").forEach { value ->
+            val validator = Validation().validator("value", value)
+            assertThat(validator.hasValue()).isTrue()
+            assertThat(validator.get()).isEqualTo(value)
+            assertThat(validator.hasValue()).isTrue()
+        }
+    }
+
+    @Test
+    fun `hasValue recognizes non-collection supplied values after get`() {
+        listOf<Any>(0, false, "").forEach { value ->
+            var supplierCalls = 0
+            val validator = Validator<Any>(Params("value", valueSupplier = { supplierCalls++; value }))
+            assertThat(validator.hasValue()).isFalse()
+            assertThat(supplierCalls).isZero()
+            assertThat(validator.get()).isEqualTo(value)
+            assertThat(validator.hasValue()).isTrue()
+            assertThat(supplierCalls).isEqualTo(1)
+        }
+    }
+
+    @Test
     fun `hasValue does not run checks or cache validation`() {
         var checksRun = 0
         val validator = Validation().validator("id", listOf(1, 2)).required()
