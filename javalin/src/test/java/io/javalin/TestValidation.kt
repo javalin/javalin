@@ -14,6 +14,7 @@ import io.javalin.http.HttpStatus.EXPECTATION_FAILED
 import io.javalin.http.HttpStatus.OK
 import io.javalin.http.bodyValidator
 import io.javalin.http.formParamAsClass
+import io.javalin.http.formParamsAsClass
 import io.javalin.http.pathParamAsClass
 import io.javalin.http.queryParamAsClass
 import io.javalin.http.queryParamsAsClass
@@ -28,6 +29,7 @@ import io.javalin.validation.Params
 import io.javalin.validation.Validation
 import io.javalin.validation.ValidationError
 import io.javalin.validation.ValidationException
+import io.javalin.validation.Validator
 import io.javalin.validation.collectErrors
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -145,7 +147,43 @@ class TestValidation {
         val response = http.get("/?id=1&id=2")
         assertThat(response.httpCode()).isEqualTo(OK)
         assertThat(response.body).isEqualTo("true|[1, 2]|true")
-        assertThat(http.getBody("/")).isEqualTo("true|[]|true")
+        assertThat(http.getBody("/")).isEqualTo("false|[]|false")
+    }
+
+    @Test
+    fun `hasValue recognizes supplied and missing form parameter lists before and after get`() = TestUtil.test { app, http ->
+        app.unsafe.routes.post("/") { ctx ->
+            val validator = ctx.formParamsAsClass<Int>("id")
+            val hasValueBeforeGet = validator.hasValue()
+            ctx.result("$hasValueBeforeGet|${validator.get()}|${validator.hasValue()}")
+        }
+        val response = http.post("/").body("id=1&id=2").asString()
+        assertThat(response.httpCode()).isEqualTo(OK)
+        assertThat(response.body).isEqualTo("true|[1, 2]|true")
+        assertThat(http.post("/").asString().body).isEqualTo("false|[]|false")
+    }
+
+    @Test
+    fun `hasValue treats empty typed collections as no value before and after get`() {
+        listOf(emptyList<Int>(), emptySet<Int>(), listOf(1), setOf(1)).forEach { value ->
+            val validator = Validation().validator("id", value)
+            assertThat(validator.hasValue()).isEqualTo(value.isNotEmpty())
+            assertThat(validator.get()).isEqualTo(value)
+            assertThat(validator.hasValue()).isEqualTo(value.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `hasValue treats empty supplied collections as no value without evaluating the supplier`() {
+        listOf(emptyList<Int>(), emptySet<Int>(), listOf(1), setOf(1)).forEach { value ->
+            var supplierCalls = 0
+            val validator = Validator<Collection<Int>>(Params("id", valueSupplier = { supplierCalls++; value }))
+            assertThat(validator.hasValue()).isFalse()
+            assertThat(supplierCalls).isZero()
+            assertThat(validator.get()).isEqualTo(value)
+            assertThat(validator.hasValue()).isEqualTo(value.isNotEmpty())
+            assertThat(supplierCalls).isEqualTo(1)
+        }
     }
 
     @Test
