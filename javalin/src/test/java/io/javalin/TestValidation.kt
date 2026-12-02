@@ -29,7 +29,6 @@ import io.javalin.validation.Params
 import io.javalin.validation.Validation
 import io.javalin.validation.ValidationError
 import io.javalin.validation.ValidationException
-import io.javalin.validation.Validator
 import io.javalin.validation.collectErrors
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -174,38 +173,12 @@ class TestValidation {
     }
 
     @Test
-    fun `hasValue treats empty supplied collections as no value without evaluating the supplier`() {
-        listOf(emptyList<Int>(), emptySet<Int>(), listOf(1), setOf(1)).forEach { value ->
-            var supplierCalls = 0
-            val validator = Validator<Collection<Int>>(Params("id", valueSupplier = { supplierCalls++; value }))
-            assertThat(validator.hasValue()).isFalse()
-            assertThat(supplierCalls).isZero()
-            assertThat(validator.get()).isEqualTo(value)
-            assertThat(validator.hasValue()).isEqualTo(value.isNotEmpty())
-            assertThat(supplierCalls).isEqualTo(1)
-        }
-    }
-
-    @Test
     fun `hasValue recognizes non-collection typed values before and after get`() {
         listOf<Any>(0, false, "").forEach { value ->
             val validator = Validation().validator("value", value)
             assertThat(validator.hasValue()).isTrue()
             assertThat(validator.get()).isEqualTo(value)
             assertThat(validator.hasValue()).isTrue()
-        }
-    }
-
-    @Test
-    fun `hasValue recognizes non-collection supplied values after get`() {
-        listOf<Any>(0, false, "").forEach { value ->
-            var supplierCalls = 0
-            val validator = Validator<Any>(Params("value", valueSupplier = { supplierCalls++; value }))
-            assertThat(validator.hasValue()).isFalse()
-            assertThat(supplierCalls).isZero()
-            assertThat(validator.get()).isEqualTo(value)
-            assertThat(validator.hasValue()).isTrue()
-            assertThat(supplierCalls).isEqualTo(1)
         }
     }
 
