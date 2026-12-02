@@ -214,6 +214,16 @@ class TestMultipartForms {
     }
 
     @Test
+    fun `formParamMap does not contain file parts`() = TestUtil.test { app, http ->
+        app.unsafe.routes.post("/test-upload") { it.result(it.formParamMap().toString()) }
+        val response = http.post("/test-upload")
+            .field("upload", File("src/test/resources/upload-test/image.png"))
+            .field("field", "text-value")
+            .asString()
+        assertThat(response.body).isEqualTo("{field=[text-value]}")
+    }
+
+    @Test
     fun `unicode text-fields work`() = TestUtil.test { app, http ->
         app.unsafe.routes.post("/test-upload") { it.result(it.formParam("field") + " and " + it.uploadedFile("upload")!!.filename()) }
         val response = http.post("/test-upload")
