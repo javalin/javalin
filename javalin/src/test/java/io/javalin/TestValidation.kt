@@ -14,8 +14,10 @@ import io.javalin.http.HttpStatus.EXPECTATION_FAILED
 import io.javalin.http.HttpStatus.OK
 import io.javalin.http.bodyValidator
 import io.javalin.http.formParamAsClass
+import io.javalin.http.formParamsAsClass
 import io.javalin.http.pathParamAsClass
 import io.javalin.http.queryParamAsClass
+import io.javalin.http.queryParamsAsClass
 import io.javalin.json.JavalinJackson
 import io.javalin.json.toJsonString
 import io.javalin.testing.SerializableObject
@@ -132,6 +134,80 @@ class TestValidation {
         }
         assertThat(http.get("/").body).isEqualTo("false")
         assertThat(http.get("/?my-qp=").body).isEqualTo("false")
+    }
+
+    @Test
+    fun `hasValue recognizes a supplied query parameter list before get`() = TestUtil.test { app, http ->
+        app.unsafe.routes.get("/") { ctx ->
+            val validator = ctx.queryParamsAsClass<Int>("id")
+            val hasValueBeforeGet = validator.hasValue()
+            ctx.result("$hasValueBeforeGet|${validator.get()}|${validator.hasValue()}")
+        }
+        val response = http.get("/?id=1&id=2")
+        assertThat(response.httpCode()).isEqualTo(OK)
+        assertThat(response.body).isEqualTo("true|[1, 2]|true")
+        assertThat(http.getBody("/")).isEqualTo("false|[]|false")
+    }
+
+    @Test
+    fun `hasValue recognizes supplied and missing form parameter lists before and after get`() = TestUtil.test { app, http ->
+        app.unsafe.routes.post("/") { ctx ->
+            val validator = ctx.formParamsAsClass<Int>("id")
+            val hasValueBeforeGet = validator.hasValue()
+            ctx.result("$hasValueBeforeGet|${validator.get()}|${validator.hasValue()}")
+        }
+        val response = http.post("/").body("id=1&id=2").asString()
+        assertThat(response.httpCode()).isEqualTo(OK)
+        assertThat(response.body).isEqualTo("true|[1, 2]|true")
+        assertThat(http.post("/").asString().body).isEqualTo("false|[]|false")
+    }
+
+    @Test
+    fun `hasValue treats empty typed collections as no value before and after get`() {
+        listOf(emptyList<Int>(), emptySet<Int>(), listOf(1), setOf(1)).forEach { value ->
+            val validator = Validation().validator("id", value)
+            assertThat(validator.hasValue()).isEqualTo(value.isNotEmpty())
+            assertThat(validator.get()).isEqualTo(value)
+            assertThat(validator.hasValue()).isEqualTo(value.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `hasValue recognizes non-collection typed values before and after get`() {
+        listOf<Any>(0, false, "").forEach { value ->
+            val validator = Validation().validator("value", value)
+            assertThat(validator.hasValue()).isTrue()
+            assertThat(validator.get()).isEqualTo(value)
+            assertThat(validator.hasValue()).isTrue()
+        }
+    }
+
+    @Test
+    fun `hasValue does not run checks or cache validation`() {
+        var checksRun = 0
+        val validator = Validation().validator("id", listOf(1, 2)).required()
+            .check({ checksRun++; true }, "initial check")
+
+        assertThat(validator.hasValue()).isTrue()
+        assertThat(checksRun).isZero()
+
+        validator.check({ false }, "added after hasValue")
+        assertThat(validator.errors()["id"]!!.map { it.message }).containsExactly("added after hasValue")
+        assertThat(checksRun).isEqualTo(1)
+    }
+
+    @Test
+    fun `hasValue does not convert the value`() {
+        var conversions = 0
+        val config = ValidationConfig().apply {
+            register(Int::class.java) { conversions++; it.toInt() }
+        }
+        val validator = Validation(config).validator("id", Int::class.java, "1")
+
+        assertThat(validator.hasValue()).isTrue()
+        assertThat(conversions).isZero()
+        assertThat(validator.get()).isEqualTo(1)
+        assertThat(conversions).isEqualTo(1)
     }
 
     @Test
@@ -472,6 +548,9 @@ class TestValidation {
         val validator = Validation().validator<KeyValuePair>("kvp", null)
         validator.check({ it?.key == "key" }, "unexpected key")
         validator.check({ it?.value == "value" }, "unexpected value")
+        assertThat(validator.hasValue()).isFalse()
+        assertThat(validator.getOrNull()).isNull()
+        assertThat(validator.hasValue()).isFalse()
     }
 
     @Test
