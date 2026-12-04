@@ -59,35 +59,20 @@ open class RedirectToLowercasePathPlugin : Plugin<Void>() {
             val lowercaseRoute = router.findFirstHttpHandlerEntry(ctx.method(), requestUri.lowercase(Locale.ROOT))
                 ?: return@before // lowercase route not found
 
-            val clientSegments = requestUri.split("/")
-                .filter { it.isNotEmpty() }
-                .toTypedArray()
+            val staticRanges = PathParser(lowercaseRoute.endpoint.path, state.router).staticRanges(requestUri)
+                ?: return@before
 
-            val serverSegments = PathParser(lowercaseRoute.endpoint.path, state.router)
-                .segments
+            val lowercasePath = StringBuilder(requestUri)
+            staticRanges.forEach { range ->
+                lowercasePath.replace(range.first, range.last + 1, requestUri.substring(range.first, range.last + 1).lowercase())
+            }
 
-            serverSegments.forEachIndexed { index, serverSegment ->
-                // this is also a "Normal" segment
-                if (serverSegment is PathSegment.Normal) {
-                    clientSegments[index] = clientSegments[index].lowercase(Locale.ROOT)
-                }
-
-                // replace the non lowercased part of the segment with the lowercased version
-                if (serverSegment is PathSegment.MultipleSegments) {
-                    serverSegment.innerSegments
-                        .filterIsInstance<PathSegment.Normal>()
-                        .forEach { innerServerSegment ->
-                            clientSegments[index] = clientSegments[index].replace(
-                                innerServerSegment.content,
-                                innerServerSegment.content.lowercase(Locale.ROOT),
-                                ignoreCase = true
-                            )
-                        }
-                }
+            if (lowercasePath.toString() == requestUri) {
+                return@before // nothing to change, don't redirect
             }
 
             ctx.redirect(
-                location = ctx.contextPath() + "/" + clientSegments.joinToString("/") + (ctx.queryString()?.let { "?$it" } ?: ""), // lowercase path
+                location = ctx.contextPath() + lowercasePath + (ctx.queryString()?.let { "?$it" } ?: ""),
                 status = MOVED_PERMANENTLY
             )
         }
