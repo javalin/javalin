@@ -130,11 +130,6 @@ class TestRedirectToLowercasePathPlugin {
         assertThat(http.getBody("/files/cats/a/B/PIC.jpg")).isEqualTo("a/B")
     }
 
-    private fun HttpResponse<String?>.assertStatusAndBodyMatch(status: Int, body: String) {
-        assertThat(this.status).isEqualTo(status)
-        assertThat(this.body).isNotNull.isEqualTo(body)
-    }
-
     private fun HttpResponse<String?>.assertStatusAndBodyMatch(status: HttpStatus, body: String) {
         assertThat(this.httpCode()).isEqualTo(status)
         assertThat(this.body).isNotNull.isEqualTo(body)
