@@ -10,12 +10,14 @@ import io.javalin.http.Header
 import io.javalin.http.HttpStatus
 import io.javalin.http.HttpStatus.IM_A_TEAPOT
 import io.javalin.http.HttpStatus.MOVED_PERMANENTLY
+import io.javalin.http.HttpStatus.NOT_FOUND
 import io.javalin.plugin.bundled.RedirectToLowercasePathPlugin
 import io.javalin.testing.TestUtil
 import io.javalin.testing.httpCode
 import kong.unirest.HttpResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatIllegalArgumentException
+import org.assertj.core.api.Assertions.assertThatIllegalStateException
 import org.junit.jupiter.api.Test
 
 class TestRedirectToLowercasePathPlugin {
@@ -27,7 +29,7 @@ class TestRedirectToLowercasePathPlugin {
     }
 
     @Test
-    fun `exception is thrown when using non-lowercase paths with TestRedirectToLowercasePathPlugin`() = TestUtil.test(testApp) { app, _ ->
+    fun `exception is thrown when using non-lowercase paths with RedirectToLowercasePathPlugin`() = TestUtil.test(testApp) { app, _ ->
         assertThatIllegalArgumentException()
             .isThrownBy { app.unsafe.routes.get("/TEST") { } }
             .withMessage("Paths must be lowercase when using RedirectToLowercasePathPlugin")
@@ -39,8 +41,20 @@ class TestRedirectToLowercasePathPlugin {
     }
 
     @Test
-    fun `exception is NOT thrown when using uppercase path params with TestRedirectToLowercasePathPlugin`() = TestUtil.test(testApp) { app, _ ->
+    fun `exception is NOT thrown when using uppercase path params with RedirectToLowercasePathPlugin`() = TestUtil.test(testApp) { app, _ ->
         app.unsafe.routes.get("/{TEST}") { }
+    }
+
+    @Test
+    fun `exception is thrown when using plugin with caseInsensitiveRoutes`() = TestUtil.test(testApp) { _, _ ->
+        assertThatIllegalStateException()
+            .isThrownBy {
+                Javalin.create {
+                    it.router.caseInsensitiveRoutes = true
+                    it.registerPlugin(RedirectToLowercasePathPlugin())
+                }
+            }
+            .withMessage("RedirectToLowercasePathPlugin is not compatible with caseInsensitiveRoutes")
     }
 
     @Test
@@ -103,9 +117,38 @@ class TestRedirectToLowercasePathPlugin {
         assertThat(response.headers.getFirst(Header.LOCATION)).isEqualTo("/blog/users/John")
     }
 
-    private fun HttpResponse<String?>.assertStatusAndBodyMatch(status: Int, body: String) {
-        assertThat(this.status).isEqualTo(status)
-        assertThat(this.body).isNotNull.isEqualTo(body)
+    @Test
+    fun `redirect does not change the case of wildcard match part`() = TestUtil.test(Javalin.create {
+        it.router.contextPath = "/files"
+        it.registerPlugin(RedirectToLowercasePathPlugin())
+    }) { app, http ->
+        app.unsafe.routes.get("/cats/*/pic.jpg") { it.status(IM_A_TEAPOT) }
+        http.disableUnirestRedirects()
+        val response = http.get("/files/cats/a/B/PIC.jpg")
+        http.enableUnirestRedirects()
+        assertThat(response.httpCode()).isEqualTo(MOVED_PERMANENTLY)
+        assertThat(response.headers.getFirst(Header.LOCATION)).isEqualTo("/files/cats/a/B/pic.jpg")
+    }
+
+    @Test
+    fun `redirect does not change the case of path param match part`() = TestUtil.test(Javalin.create {
+        it.router.contextPath = "/files"
+        it.registerPlugin(RedirectToLowercasePathPlugin())
+    }) { app, http ->
+        app.unsafe.routes.get("/cats/<path>/pic.jpg") { it.result(it.pathParam("path")) }
+        http.disableUnirestRedirects()
+        val response = http.get("/files/cats/a/B/PIC.jpg")
+        http.enableUnirestRedirects()
+        assertThat(response.httpCode()).isEqualTo(MOVED_PERMANENTLY)
+        assertThat(response.headers.getFirst(Header.LOCATION)).isEqualTo("/files/cats/a/B/pic.jpg")
+        assertThat(http.getBody("/files/cats/a/B/PIC.jpg")).isEqualTo("a/B")
+    }
+
+    @Test
+    fun `plugin does nothing if lowercase path not found`() = TestUtil.test(testApp) { app, http ->
+        app.unsafe.routes.get("/banana") { it.status(IM_A_TEAPOT) }
+        http.disableUnirestRedirects()
+        assertThat(http.get("/ananas").httpCode()).isEqualTo(NOT_FOUND)
     }
 
     private fun HttpResponse<String?>.assertStatusAndBodyMatch(status: HttpStatus, body: String) {

@@ -3,7 +3,7 @@ package io.javalin.router.matcher
 import io.javalin.config.RouterConfig
 import io.javalin.http.servlet.urlDecode
 
-class PathParser(private val rawPath: String, routerConfig: RouterConfig) {
+class PathParser(private val rawPath: String, private val routerConfig: RouterConfig) {
 
     init {
         if (rawPath.contains("/:")) {
@@ -70,6 +70,20 @@ class PathParser(private val rawPath: String, routerConfig: RouterConfig) {
                 put(pathParamNames[i], urlDecode(paramValues[i]))
             }
         }
+    }
+
+    internal fun staticRanges(url: String): List<IntRange>? {
+        val regexes = constructRegexList(routerConfig, matchPathAndEverySubPath, segments, regexSuffix, setOf(RegexOption.IGNORE_CASE)) { segment ->
+            when (segment) {
+                is PathSegment.Normal -> "(" + segment.asRegexString() + ")"
+                is PathSegment.MultipleSegments -> segment.innerSegments.joinToString("") { subsegment ->
+                    if (subsegment is PathSegment.Normal) "(" + subsegment.asRegexString() + ")" else subsegment.asRegexString()
+                }
+                else -> segment.asRegexString()
+            }
+        }
+        val match = regexes.firstNotNullOfOrNull { it.matchEntire(url) } ?: return null
+        return match.groups.drop(1).mapNotNull { it?.range }
     }
 
 }
