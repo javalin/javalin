@@ -27,7 +27,7 @@ class TestRedirectToLowercasePathPlugin {
     }
 
     @Test
-    fun `exception is thrown when using non-lowercase paths with TestRedirectToLowercasePathPlugin`() = TestUtil.test(testApp) { app, _ ->
+    fun `exception is thrown when using non-lowercase paths with RedirectToLowercasePathPlugin`() = TestUtil.test(testApp) { app, _ ->
         assertThatIllegalArgumentException()
             .isThrownBy { app.unsafe.routes.get("/TEST") { } }
             .withMessage("Paths must be lowercase when using RedirectToLowercasePathPlugin")
@@ -39,7 +39,7 @@ class TestRedirectToLowercasePathPlugin {
     }
 
     @Test
-    fun `exception is NOT thrown when using uppercase path params with TestRedirectToLowercasePathPlugin`() = TestUtil.test(testApp) { app, _ ->
+    fun `exception is NOT thrown when using uppercase path params with RedirectToLowercasePathPlugin`() = TestUtil.test(testApp) { app, _ ->
         app.unsafe.routes.get("/{TEST}") { }
     }
 
