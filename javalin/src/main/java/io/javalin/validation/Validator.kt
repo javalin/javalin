@@ -34,6 +34,7 @@ data class Params(
 open class Validator<T> internal constructor(internal val params: Params, internal val fieldName: String = params.fieldName) {
     internal val rules = mutableListOf<Rule>()
     internal var typedValue: Any? = null
+    internal var stringValues: List<String>? = null
 
     protected open val conversionErrorMessage = "TYPE_CONVERSION_FAILED"
 
@@ -41,6 +42,9 @@ open class Validator<T> internal constructor(internal val params: Params, intern
         typedValue = params.typedValue ?: try {
             params.valueSupplier()
         } catch (e: Exception) {
+            if (stringValues != null && e is ValidationException) {
+                return@javalinLazy e.errors
+            }
             return@javalinLazy mapOf(fieldName to listOf(ValidationError(conversionErrorMessage, value = params.stringValue, exception = e)))
         }
         val errors = mutableMapOf<String, MutableList<ValidationError<Any?>>>()
@@ -54,7 +58,7 @@ open class Validator<T> internal constructor(internal val params: Params, intern
     }
 
     fun errors(): Map<String, List<ValidationError<T>>> = errors as Map<String, List<ValidationError<T>>>
-    fun hasValue() = !params.stringValue.isNullOrEmpty() || hasTypedValue(params.typedValue) || hasTypedValue(typedValue)
+    fun hasValue() = !params.stringValue.isNullOrEmpty() || !stringValues.isNullOrEmpty() || hasTypedValue(params.typedValue) || hasTypedValue(typedValue)
 
     private fun hasTypedValue(value: Any?) = value != null && (value !is Collection<*> || value.isNotEmpty())
 
