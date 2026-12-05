@@ -598,4 +598,55 @@ class TestValidation {
         assertThat(logOutput).doesNotContain("Couldn't deserialize")
     }
 
+    @Test
+    fun `invalid query parameter lists expose conversion errors through errors`() = TestUtil.test { app, http ->
+        app.unsafe.routes.get("/") { ctx ->
+            val validator = ctx.queryParamsAsClass<Int>("id")
+            val error = validator.errors()["id"]?.singleOrNull()
+            ctx.result("${error?.message}|${error?.value}")
+        }
+
+        val response = http.get("/?id=abc")
+        assertThat(response.httpCode()).isEqualTo(OK)
+        assertThat(response.body).isEqualTo("TYPE_CONVERSION_FAILED|abc")
+    }
+
+    @Test
+    fun `invalid single query parameter exposes conversion errors through errors`() = TestUtil.test { app, http ->
+        app.unsafe.routes.get("/") { ctx ->
+            val validator = ctx.queryParamAsClass<Int>("id")
+            ctx.result(validator.errors().containsKey("id").toString())
+        }
+
+        val response = http.get("/?id=abc")
+        assertThat(response.httpCode()).isEqualTo(OK)
+        assertThat(response.body).isEqualTo("true")
+    }
+
+    @Test
+    fun `invalid form parameter lists expose conversion errors through errors`() = TestUtil.test { app, http ->
+        app.unsafe.routes.post("/") { ctx ->
+            val validator = ctx.formParamsAsClass<Int>("id")
+            val error = validator.errors()["id"]?.singleOrNull()
+            ctx.result("${error?.message}|${error?.value}")
+        }
+
+        val response = http.post("/").body("id=abc").asString()
+        assertThat(response.httpCode()).isEqualTo(OK)
+        assertThat(response.body).isEqualTo("TYPE_CONVERSION_FAILED|abc")
+    }
+
+    @Test
+    fun `get rejects a query parameter list containing an invalid item`() = TestUtil.test { app, http ->
+        app.unsafe.routes.get("/") { ctx ->
+            val ids = ctx.queryParamsAsClass<Int>("id").get()
+            ctx.result(ids.toString())
+        }
+
+        val response = http.get("/?id=1&id=abc")
+
+        assertThat(response.httpCode()).isEqualTo(BAD_REQUEST)
+        assertThat(response.body).contains("TYPE_CONVERSION_FAILED", "\"abc\"")
+    }
+
 }
