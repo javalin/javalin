@@ -177,9 +177,13 @@ interface Context {
     /** Gets a list of form params for the specified key, or empty list. */
     fun formParams(key: String): List<String> = formParamMap()[key] ?: emptyList()
 
-    /** Gets a list of form params for the specified key, or empty list. */
+    /**
+     * Creates a validator for the form parameter values.
+     * Conversion runs when the validator is evaluated, for example by [Validator.get]
+     * or [Validator.errors]. Missing parameters produce an empty list.
+     */
     fun <T : Any> formParamsAsClass(key: String, clazz: Class<T>): Validator<List<T>?> =
-    appData(ValidationKey).listValidator(key, clazz, formParams(key))
+        appData(ValidationKey).listValidator(key, clazz, formParams(key))
 
     /** Gets a map with all the form param keys and values. */
     fun formParamMap(): Map<String, List<String>> = when {
@@ -217,10 +221,13 @@ interface Context {
     /** Gets a list of query params for the specified key, or empty list. */
     fun queryParams(key: String): List<String> = queryParamMap()[key] ?: emptyList()
 
-    /** Gets a list of query params for the specified key, or empty list. */
+    /**
+    * Creates a validator for the query parameter values.
+    * Conversion runs when the validator is evaluated, for example by [Validator.get]
+    * or [Validator.errors]. Missing parameters produce an empty list.
+    */
     fun <T : Any> queryParamsAsClass(key: String, clazz: Class<T>): Validator<List<T>?> =
-    appData(ValidationKey).listValidator(key, clazz, queryParams(key))
-
+        appData(ValidationKey).listValidator(key, clazz, queryParams(key))
     /** Gets a map with all the query param keys and values. */
     fun queryParamMap(): Map<String, List<String>> = splitKeyValueStringAndGroupByKey(queryString() ?: "", characterEncoding() ?: "UTF-8")
 

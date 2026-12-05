@@ -636,4 +636,17 @@ class TestValidation {
         assertThat(response.body).isEqualTo("TYPE_CONVERSION_FAILED|abc")
     }
 
+    @Test
+    fun `get rejects a query parameter list containing an invalid item`() = TestUtil.test { app, http ->
+        app.unsafe.routes.get("/") { ctx ->
+            val ids = ctx.queryParamsAsClass<Int>("id").get()
+            ctx.result(ids.toString())
+        }
+
+        val response = http.get("/?id=1&id=abc")
+
+        assertThat(response.httpCode()).isEqualTo(BAD_REQUEST)
+        assertThat(response.body).contains("TYPE_CONVERSION_FAILED", "\"abc\"")
+    }
+
 }
