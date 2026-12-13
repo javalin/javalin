@@ -79,7 +79,8 @@ fun HttpServletResponse.setJavalinCookie(javalinCookie: Cookie) {
     }
     this.addCookie(cookie) // we rely on this method for formatting the cookie header
     (this.getHeaders(Header.SET_COOKIE) ?: listOf()).toMutableList().let { cookies -> // mutable list of all cookies
-        cookies.removeIf { it.startsWith("${cookie.name}=") && !it.contains(cookie.value) } // remove old cookie if duplicate name
+        val newCookieIndex = cookies.indexOfLast { it.startsWith("${cookie.name}=") } // addCookie appends the new cookie
+        cookies.indices.reversed().filter { it != newCookieIndex && cookies[it].startsWith("${cookie.name}=") }.forEach { cookies.removeAt(it) } // remove old cookie if duplicate name
         cookies.removeFirstOrNull()?.let { first -> this.setHeader(Header.SET_COOKIE, first.addSameSite(javalinCookie)) } // remove first cookie and use it to clear the header
         cookies.forEach { remaining -> this.addHeader(Header.SET_COOKIE, remaining.addSameSite(javalinCookie)) } // add all remaining cookies
     }
