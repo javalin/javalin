@@ -6,6 +6,7 @@ import io.javalin.http.HandlerType.HEAD
 import io.javalin.http.Header
 import io.javalin.http.HttpStatus.NOT_MODIFIED
 import io.javalin.http.HttpStatus.OK
+import io.javalin.http.staticfiles.ifNoneMatchMatches
 import io.javalin.util.Util
 import java.io.ByteArrayInputStream
 import java.io.InputStream
@@ -19,7 +20,7 @@ object ETagGenerator {
         // RFC 9110 section 15.4.5: 304 replaces a 200 response to GET/HEAD, not errors or redirects.
         val canReturnNotModified = ctx.statusCode() == OK.code && (ctx.method() == GET || ctx.method() == HEAD)
 
-        if (canReturnNotModified && serverEtag != null && serverEtag == clientEtag) {
+        if (canReturnNotModified && serverEtag != null && ifNoneMatchMatches(clientEtag, serverEtag)) {
             ctx.closeWith304(resultStream) // client etag matches, nothing to write)
             return true
         }
@@ -28,7 +29,7 @@ object ETagGenerator {
             val generatedEtag = Util.checksumAndReset(resultStream)
             ctx.header(Header.ETAG, generatedEtag)
 
-            if (canReturnNotModified && generatedEtag == clientEtag) {
+            if (canReturnNotModified && ifNoneMatchMatches(clientEtag, generatedEtag)) {
                 ctx.closeWith304(resultStream)
                 return true
             }
