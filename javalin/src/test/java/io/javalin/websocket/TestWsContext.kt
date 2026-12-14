@@ -46,6 +46,19 @@ class TestWsContext {
     }
 
     @Test
+    fun `header lookup ignores request field name case`() = wsTest({
+        it.routes.ws("/websocket") { ws ->
+            ws.onConnect { ctx ->
+                record("exact=${ctx.header("x-token")}")
+                record("mixed=${ctx.header("X-Token")}")
+            }
+        }
+    }) {
+        connect("/websocket", headers = mapOf("x-token" to "abc")).close()
+        server.expect("exact=abc", "mixed=abc")
+    }
+
+    @Test
     fun `extracting path information works`() = wsTest({
         it.routes.ws("/websocket/{channel}") { ws ->
             ws.onConnect { ctx ->
