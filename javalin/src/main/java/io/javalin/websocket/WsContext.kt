@@ -99,7 +99,10 @@ abstract class WsContext(@JvmSynthetic internal val upgradeCtx: JavalinWsServlet
     fun host(): String? = upgradeCtx.extractedData.host
 
     /** Gets a request header by name, or null. */
-    fun header(header: String): String? = upgradeCtx.extractedData.headerMap[header]
+    fun header(header: String): String? {
+        val headers = upgradeCtx.extractedData.headerMap
+        return headers[header] ?: headers.entries.firstOrNull { it.key.equals(header, ignoreCase = true) }?.value
+    }
 
     /** Gets a [Map] with all the header keys and values  */
     fun headerMap(): Map<String, String> = upgradeCtx.extractedData.headerMap
