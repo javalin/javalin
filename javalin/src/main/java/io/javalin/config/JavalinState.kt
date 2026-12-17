@@ -32,6 +32,7 @@ import io.javalin.validation.Validation
 import io.javalin.validation.Validation.Companion.ValidationKey
 import io.javalin.validation.Validation.Companion.addValidationExceptionMapper
 import io.javalin.websocket.WsConfig
+import io.javalin.websocket.WsPingManager
 import io.javalin.websocket.WsRouter
 import java.util.function.Consumer
 
@@ -71,7 +72,7 @@ class JavalinState {
     @JvmField val eventManager = EventManager()
     @JvmField val wsRouter = WsRouter(router)
     @JvmField var internalRouter = InternalRouter(wsRouter, eventManager, router, jetty)
-    @JvmField var jsonMapper: Lazy<JsonMapper> = javalinLazy { JavalinJackson(null, concurrency.useVirtualThreads) }
+    @JvmField var jsonMapper: Lazy<JsonMapper> = javalinLazy { JavalinJackson(null, concurrency.useVirtualThreads).also { defaultJsonMapper = it } }
     @JvmField var appDataManager = AppDataManager()
     @JvmField var pluginManager = PluginManager(this)
     @JvmField var httpRequestLoggers: MutableList<RequestLogger> = mutableListOf()
@@ -89,6 +90,11 @@ class JavalinState {
         DefaultTasks.AFTER
     )
 
+    // tracks the mapper created above, so SERVER_STOPPED disposes only what Javalin created,
+    // never a mapper the user supplied via [jsonMapper]
+    @JvmSynthetic
+    internal var defaultJsonMapper: JavalinJackson? = null
+
     fun requestLifeCycle(vararg lifecycle: TaskInitializer<JavalinServletContext>) {
         servletRequestLifecycle = lifecycle.toMutableList()
     }
@@ -97,6 +103,13 @@ class JavalinState {
     fun fileRenderer(fileRenderer: FileRenderer) = appData(FileRendererKey, fileRenderer)
     fun <CFG> registerPlugin(plugin: Plugin<CFG>): Plugin<CFG> = plugin.also { pluginManager.register(plugin) }
     fun <T : Any?> appData(key: Key<T>, value: T) = appDataManager.register(key, value)
+
+    /** Shuts down the executors Javalin created for this app. Fired on SERVER_STOPPED. */
+    internal fun disposeExecutors() {
+        concurrency.defaultExecutor?.dispose()
+        defaultJsonMapper?.disposePipedExecutor()
+        appDataManager.get(WsPingManager.WsPingManagerKey).shutdown()
+    }
 
     companion object {
         @JvmStatic
@@ -111,6 +124,8 @@ class JavalinState {
             cfg.appDataManager.registerIfAbsent(ValidationKey, Validation(cfg.validation))
             cfg.appDataManager.registerIfAbsent(FileRendererKey, NotImplementedRenderer())
             cfg.appDataManager.registerIfAbsent(MaxRequestSizeKey, cfg.http.maxRequestSize)
+            cfg.appDataManager.registerIfAbsent(WsPingManager.WsPingManagerKey, WsPingManager())
+            cfg.events.serverStopped { cfg.disposeExecutors() }
         }
     }
     //@formatter:on

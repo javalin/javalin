@@ -58,6 +58,11 @@ class JavalinJackson(
         }
     }
 
+    /** Shuts down the piped-streaming pool owned by this mapper. Called once on SERVER_STOPPED. */
+    internal fun disposePipedExecutor() {
+        pipedStreamExecutor.shutdown()
+    }
+
     override fun writeToOutputStream(stream: Stream<*>, outputStream: OutputStream) {
         mapper.writer().writeValuesAsArray(outputStream).use { sequenceWriter ->
             stream.forEach { sequenceWriter.write(it) }

@@ -32,4 +32,9 @@ class PipedStreamExecutor(useVirtualThreads: Boolean) {
         return pipedInputStream
     }
 
+    /** Stops the streaming pool. Called once on SERVER_STOPPED. Safe for a never-used pool: it spawns no thread. */
+    internal fun shutdown() {
+        executorService.shutdownNow()
+    }
+
 }
