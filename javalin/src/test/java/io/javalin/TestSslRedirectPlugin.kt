@@ -44,6 +44,18 @@ class TestSslRedirectPlugin {
     }
 
     @Test
+    fun `ssl redirect plugin uses resolved loopback client address`() = TestUtil.test(
+        Javalin.create { cfg ->
+            cfg.registerPlugin(SslRedirectPlugin())
+            cfg.jetty.modifyHttpConfiguration { it.addCustomizer(ForwardedRequestCustomizer()) }
+            cfg.contextResolver.ip = { "127.0.0.1" }
+        }
+    ) { app, http ->
+        app.unsafe.routes.get("/") { ctx -> ctx.result("Hello") }
+        assertThat(httpWithoutAutoRedirects.get(http.origin).header("X-Forwarded-For", "203.0.113.7").asEmpty().status).isEqualTo(200)
+    }
+
+    @Test
     fun `ssl redirect plugin should support custom ssl port`() = TestUtil.test(
         Javalin.create { cfg ->
             cfg.registerPlugin(SslRedirectPlugin {
