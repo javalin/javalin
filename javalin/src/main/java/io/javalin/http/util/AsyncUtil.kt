@@ -42,6 +42,11 @@ class AsyncExecutor(private val defaultExecutor: ExecutorService) {
         @JvmStatic val AsyncExecutorKey = Key<AsyncExecutor>("javalin-default-async-executor")
     }
 
+    /** Shuts down the default executor. Called once on SERVER_STOPPED. */
+    internal fun dispose() {
+        defaultExecutor.shutdownNow()
+    }
+
     /**
      * Utility method that executes [task] asynchronously using [executor] ([defaultExecutor] by default).
      * It also provides custom timeout handling via [onTimeout] callback registered directly on underlying [CompletableFuture],

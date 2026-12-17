@@ -11,5 +11,12 @@ import io.javalin.util.javalinLazy
 
 class ConcurrencyConfig {
     @JvmField var useVirtualThreads = false
-    @JvmField var executor = javalinLazy { AsyncExecutor(ConcurrencyUtil.executorService("JavalinDefaultAsyncThreadPool", useVirtualThreads)) }
+    @JvmField var executor = javalinLazy {
+        AsyncExecutor(ConcurrencyUtil.executorService("JavalinDefaultAsyncThreadPool", useVirtualThreads)).also { defaultExecutor = it }
+    }
+
+    // tracks the pool created above, so SERVER_STOPPED disposes only what Javalin created,
+    // never an executor the user supplied by replacing [executor]
+    @JvmSynthetic
+    internal var defaultExecutor: AsyncExecutor? = null
 }
