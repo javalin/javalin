@@ -45,8 +45,8 @@ class SinglePageHandler {
         val accept = ctx.header(Header.ACCEPT) ?: ""
         return when {
             ContentType.HTML !in accept && "*/*" !in accept && accept != "" -> false
-            pathPageMap.findByPath(ctx.path()) != null -> true
-            pathHandlerMap.findByPath(ctx.path()) != null -> true
+            pathPageMap.findRootFor(ctx.path()) != null -> true
+            pathHandlerMap.findRootFor(ctx.path()) != null -> true
             else -> false
         }
     }
@@ -54,12 +54,15 @@ class SinglePageHandler {
     fun handle(ctx: Context): Boolean {
         val accept = ctx.header(Header.ACCEPT) ?: ""
         if (ContentType.HTML !in accept && "*/*" !in accept && accept != "") return false
-        pathPageMap.findByPath(ctx.path())?.let { page ->
-            ctx.html(page.getHtml(reRead = ctx.isLocalhost()))
+        val pageRoot = pathPageMap.findRootFor(ctx.path())
+        val handlerRoot = pathHandlerMap.findRootFor(ctx.path())
+        // the most specific root wins, a file wins over a handler registered for an equally specific root
+        if (pageRoot != null && (handlerRoot == null || pageRoot.specificity() >= handlerRoot.specificity())) {
+            ctx.html(pathPageMap[pageRoot]!!.getHtml(reRead = ctx.isLocalhost()))
             return true
         }
-        pathHandlerMap.findByPath(ctx.path())?.let { handler ->
-            handler.handle(ctx)
+        if (handlerRoot != null) {
+            pathHandlerMap[handlerRoot]!!.handle(ctx)
             return true
         }
         return false
@@ -67,4 +70,8 @@ class SinglePageHandler {
 
 }
 
-private fun <T> Map<String, T>.findByPath(requestPath: String) = this.keys.find { requestPath == it || requestPath.startsWith(it.removeSuffix("/") + "/") }?.let { this[it]!! }
+private fun String.specificity() = this.removeSuffix("/").length
+
+/** Finds the most specific (longest) registered root that the request path is in, so that e.g. "/admin" wins over "/" */
+private fun Map<String, *>.findRootFor(requestPath: String) =
+    this.keys.filter { requestPath == it || requestPath.startsWith(it.removeSuffix("/") + "/") }.maxByOrNull { it.specificity() }
