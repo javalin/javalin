@@ -43,7 +43,7 @@ class TestCorsUtils {
 
         @ParameterizedTest
         @EmptySource
-        @CsvSource(value = ["://no-scheme", "o_O://illegal-underscore", "https://example.com/", "https://example.com?query=true", "https://example.com:fakeport", "https://example.com:8${SHAN_ZERO}", "https://example.com:8${BOLD_ZERO}", "https://example.com#fragment", "https://user:pw@example.com"])
+        @CsvSource(value = ["://no-scheme", "//example.com", "o_O://illegal-underscore", "https://example.com/", "https://example.com?query=true", "https://example.com:fakeport", "https://example.com:0", "https://example.com:65536", "https://example.com:8${SHAN_ZERO}", "https://example.com:8${BOLD_ZERO}", "https://example.com#fragment", "https://user:pw@example.com"])
         fun `rejects invalid origins`(it: String) {
             assertThat(CorsUtils.isValidOrigin(it)).describedAs(it).isFalse
         }
@@ -113,6 +113,20 @@ class TestCorsUtils {
             assertThat(scheme).isEqualTo("https")
             assertThat(host).isEqualTo("[::1]")
             assertThat(port).isEqualTo(443)
+        }
+
+        @Test
+        fun `scheme and host are normalized to lowercase`() {
+            val (scheme, host, port) = CorsUtils.parseAsOriginParts("HTTPS://EXAMPLE.COM")
+            assertThat(scheme).isEqualTo("https")
+            assertThat(host).isEqualTo("example.com")
+            assertThat(port).isEqualTo(443)
+            assertThat(
+                CorsUtils.originsMatch(
+                    CorsUtils.parseAsOriginParts("HTTPS://Sub.EXAMPLE.com"),
+                    CorsUtils.parseAsOriginParts("https://*.example.com")
+                )
+            ).isTrue
         }
 
         @Test
