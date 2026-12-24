@@ -3,13 +3,14 @@ package io.javalin.json
 import io.javalin.util.ConcurrencyUtil
 import io.javalin.util.function.ThrowingConsumer
 import io.javalin.util.javalinLazy
+import kotlin.LazyThreadSafetyMode.SYNCHRONIZED
 import java.io.InputStream
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
 
 class PipedStreamExecutor(useVirtualThreads: Boolean) {
 
-    private val executorService by javalinLazy { ConcurrencyUtil.executorService("JavalinPipedStreamingThreadPool", useVirtualThreads) }
+    private val executorService by javalinLazy(SYNCHRONIZED) { ConcurrencyUtil.executorService("JavalinPipedStreamingThreadPool", useVirtualThreads) }
 
     fun getInputStream(userCallback: ThrowingConsumer<PipedOutputStream, Exception>): InputStream {
         val pipedOutputStream = PipedOutputStream()

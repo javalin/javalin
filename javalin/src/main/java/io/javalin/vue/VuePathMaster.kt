@@ -7,6 +7,7 @@
 package io.javalin.vue
 
 import io.javalin.util.javalinLazy
+import kotlin.LazyThreadSafetyMode.SYNCHRONIZED
 import java.net.URI
 import java.nio.file.FileSystem
 import java.nio.file.FileSystemNotFoundException
@@ -18,8 +19,8 @@ import java.util.stream.Collectors
 
 internal class VuePathMaster(val cfg: JavalinVueConfig) {
 
-    internal val cachedPaths by javalinLazy { walkPaths() }
-    internal val cachedDependencyResolver by javalinLazy { VueDependencyResolver(cachedPaths, cfg.vueInstanceNameInJs) }
+    internal val cachedPaths by javalinLazy(SYNCHRONIZED) { walkPaths() }
+    internal val cachedDependencyResolver by javalinLazy(SYNCHRONIZED) { VueDependencyResolver(cachedPaths, cfg.vueInstanceNameInJs) }
 
     fun walkPaths(): Set<Path> = Files.walk(cfg.rootDirectory, 20).use { it.collect(Collectors.toSet()) }
 
