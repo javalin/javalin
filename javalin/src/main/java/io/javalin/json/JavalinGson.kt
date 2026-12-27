@@ -1,6 +1,8 @@
 package io.javalin.json
 
 import com.google.gson.Gson
+import com.google.gson.JsonSyntaxException
+import com.google.gson.stream.MalformedJsonException
 import io.javalin.http.InternalServerErrorResponse
 import io.javalin.util.CoreDependency
 import io.javalin.util.DependencyUtil
@@ -8,6 +10,7 @@ import io.javalin.util.JavalinLogger
 import io.javalin.util.Util
 import io.javalin.util.javalinLazy
 import java.io.BufferedWriter
+import java.io.EOFException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
@@ -18,7 +21,7 @@ import java.util.stream.Stream
 open class JavalinGson(
     private val gson: Gson = Gson(),
     private val useVirtualThreads: Boolean = false,
-) : JsonMapper {
+) : JsonMapper, MalformedJsonDetector {
 
     private val pipedStreamExecutor: PipedStreamExecutor by javalinLazy { PipedStreamExecutor(useVirtualThreads) }
 
@@ -59,6 +62,12 @@ open class JavalinGson(
             }
             bufferedWriter.write("]")
         }
+    }
+
+    override fun isMalformedJson(e: Exception): Boolean {
+        if (e !is JsonSyntaxException) return false
+        val cause = e.cause ?: return e.message == "JSON document was not fully consumed."
+        return cause is MalformedJsonException || cause.javaClass == EOFException::class.java
     }
 
     override fun <T : Any> fromJsonString(json: String, targetType: Type): T =

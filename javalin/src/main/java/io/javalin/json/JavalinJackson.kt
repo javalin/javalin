@@ -6,6 +6,8 @@
 
 package io.javalin.json
 
+import com.fasterxml.jackson.core.JsonParseException
+import com.fasterxml.jackson.databind.JsonMappingException
 import com.fasterxml.jackson.databind.Module
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.javalin.http.InternalServerErrorResponse
@@ -23,7 +25,7 @@ import java.util.stream.Stream
 class JavalinJackson(
     private var objectMapper: ObjectMapper? = null,
     private val useVirtualThreads: Boolean = false,
-) : JsonMapper {
+) : JsonMapper, MalformedJsonDetector {
 
     private val pipedStreamExecutor: PipedStreamExecutor by javalinLazy { PipedStreamExecutor(useVirtualThreads) }
 
@@ -63,6 +65,9 @@ class JavalinJackson(
             stream.forEach { sequenceWriter.write(it) }
         }
     }
+
+    override fun isMalformedJson(e: Exception): Boolean =
+        e is JsonParseException || (e.javaClass == JsonMappingException::class.java && e.cause is JsonParseException)
 
     override fun <T : Any> fromJsonString(json: String, targetType: Type): T =
         mapper.readValue(json, mapper.typeFactory.constructType(targetType))
