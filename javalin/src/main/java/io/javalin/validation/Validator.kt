@@ -17,7 +17,7 @@ data class ValidationError<out T> @JvmOverloads constructor(
     val message: String,
     val args: Map<String, Any?> = mapOf(),
     @JvmField var value: Any? = null,
-    private val exception: Exception? = null
+    @Transient private val exception: Exception? = null // Gson can't serialize exceptions
 ) {
     fun exception(): Exception? = exception
 }

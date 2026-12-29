@@ -8,6 +8,7 @@ package io.javalin
 
 import com.google.gson.Gson
 import io.javalin.http.bodyAsClass
+import io.javalin.http.queryParamAsClass
 import io.javalin.json.JavalinGson
 import io.javalin.testing.SerializableObject
 import io.javalin.testing.TestUtil
@@ -58,6 +59,14 @@ internal class TestJavalinGson {
     fun `toJson treats Strings as already being json`() = TestUtil.test(appWithGson()) { app, http ->
         app.unsafe.routes.get("/") { it.json("{a:b}") }
         assertThat(http.getBody("/")).isEqualTo("{a:b}")
+    }
+
+    @Test
+    fun `validation errors are returned as json with a 400`() = TestUtil.test(appWithGson()) { app, http ->
+        app.unsafe.routes.get("/") { it.queryParamAsClass<Int>("age").get() }
+        val response = http.get("/?age=abc")
+        assertThat(response.status).isEqualTo(400)
+        assertThat(response.body).isEqualTo("""{"age":[{"message":"TYPE_CONVERSION_FAILED","args":{},"value":"abc"}]}""")
     }
 
 }
