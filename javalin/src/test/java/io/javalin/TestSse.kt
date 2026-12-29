@@ -133,6 +133,27 @@ class TestSse {
     }
 
     @Test
+    fun `sending event with empty data works`() = TestUtil.test { app, http ->
+        app.unsafe.routes.sse("/sse") { it.doAndClose { it.sendEvent("done", "") } }
+        val body = http.sse("/sse").get().body
+        assertThat(body).isEqualTo("event: done\ndata: \n\n")
+    }
+
+    @Test
+    fun `sending event with empty input stream works`() = TestUtil.test { app, http ->
+        app.unsafe.routes.sse("/sse") { it.doAndClose { it.sendEvent("done", "".byteInputStream()) } }
+        val body = http.sse("/sse").get().body
+        assertThat(body).isEqualTo("event: done\ndata: \n\n")
+    }
+
+    @Test
+    fun `sending empty plain data works`() = TestUtil.test { app, http ->
+        app.unsafe.routes.sse("/sse") { it.doAndClose { it.sendData("") } }
+        val body = http.sse("/sse").get().body
+        assertThat(body).isEqualTo("data: \n\n")
+    }
+
+    @Test
     fun `event name with newline is stripped to prevent SSE injection`() = TestUtil.test { app, http ->
         app.unsafe.routes.sse("/sse") { it.doAndClose { it.sendEvent("evil\ndata: injected", "payload") } }
         val body = http.sse("/sse").get().body
