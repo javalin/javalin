@@ -48,13 +48,15 @@ open class Validator<T> internal constructor(internal val params: Params, intern
         // checks and let get()/required() surface it as NULLCHECK_FAILED instead.
         rules.filter { typedValue != null && !it.check(typedValue) }.forEach { failedRule ->
             errors.computeIfAbsent(failedRule.fieldName) { mutableListOf() }
-            errors[failedRule.fieldName]!!.add(failedRule.error.also { it.value = typedValue })
+            errors[failedRule.fieldName]!!.add(failedRule.error.copy(value = typedValue))
         }
         errors.mapValues { it.value.toList() }.toMap()
     }
 
     fun errors(): Map<String, List<ValidationError<T>>> = errors as Map<String, List<ValidationError<T>>>
-    fun hasValue() = !params.stringValue.isNullOrEmpty() || typedValue != null
+    fun hasValue() = !params.stringValue.isNullOrEmpty() || hasTypedValue(params.typedValue) || hasTypedValue(typedValue)
+
+    private fun hasTypedValue(value: Any?) = value != null && (value !is Collection<*> || value.isNotEmpty())
 
     internal fun addCheck(fieldName: String, check: Check<Any?>, error: ValidationError<Any?>) {
         rules.add(Rule(fieldName, check, error))

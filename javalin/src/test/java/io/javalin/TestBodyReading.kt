@@ -7,6 +7,7 @@
 
 package io.javalin
 
+import io.javalin.http.Header
 import io.javalin.testing.TestUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -127,6 +128,18 @@ class TestBodyReading {
             http.post("/").body("x".repeat(1001)).asString()
         }
         assertThat(result.logs).contains("Body size greater than max size (1000 bytes)")
+    }
+
+    @Test
+    fun `malformed charset parameter in Content-Type falls back to UTF-8`() = TestUtil.test { app, http ->
+        app.unsafe.routes.post("/") { it.result(it.body()) }
+        listOf("text/plain; charset", "text/plain; charset=").forEach { contentType ->
+            val response = http.post("/").header(Header.CONTENT_TYPE, contentType).body("body æøå").asString()
+            assertThat(response.status).describedAs(contentType).isEqualTo(200)
+            assertThat(response.body).describedAs(contentType).isEqualTo("body æøå")
+            // the server keeps handling requests normally afterwards
+            assertThat(http.post("/").body("next").asString().body).isEqualTo("next")
+        }
     }
 
     private fun urlEncode(text: String) = URLEncoder.encode(text, StandardCharsets.UTF_8.name())

@@ -20,6 +20,20 @@ import java.util.concurrent.TimeUnit
 class TestRateLimitPlugin {
 
     @Test
+    fun `a zero request limit rejects the first request`() = TestUtil.test(
+        Javalin.create { config ->
+            config.registerPlugin(RateLimitPlugin { })
+            config.routes.get("/zero") { ctx ->
+                ctx.with(RateLimitPlugin::class).requestPerTimeUnit(0, TimeUnit.HOURS)
+                ctx.result("OK")
+            }
+        }
+    ) { _, http ->
+        assertThat(http.get("/zero").httpCode()).isEqualTo(TOO_MANY_REQUESTS)
+        assertThat(http.get("/zero").httpCode()).isEqualTo(TOO_MANY_REQUESTS)
+    }
+
+    @Test
     fun `rate limiting kicks in when request limit is exceeded`() = TestUtil.test(
         Javalin.create { config ->
             config.registerPlugin(RateLimitPlugin { })
@@ -169,5 +183,30 @@ class TestRateLimitPlugin {
         assertThat(http.get("/").httpCode()).isEqualTo(TOO_MANY_REQUESTS)
         assertThat(http.get("/", mapOf("X-Forwarded-For" to "1.2.3.4")).httpCode()).isEqualTo(OK)
         assertThat(http.get("/", mapOf("X-Forwarded-For" to "5.6.7.8")).httpCode()).isEqualTo(OK)
+    }
+
+    @Test
+    fun `rate limit executor thread is shut down when server stops`() {
+        val executorName = "TestRateLimitStop-${System.nanoTime()}"
+        val app = Javalin.create { config ->
+            config.registerPlugin(RateLimitPlugin { it.executorName = executorName })
+            config.routes.get("/") { ctx ->
+                ctx.with(RateLimitPlugin::class).requestPerTimeUnit(10, TimeUnit.MINUTES)
+                ctx.result("OK")
+            }
+        }.start(0)
+
+        val http = io.javalin.testing.HttpUtil(app.port())
+        assertThat(http.getBody("/")).isEqualTo("OK")
+
+        assertThat(Thread.getAllStackTraces().keys.any { it.isAlive && it.name.startsWith(executorName) }).isTrue()
+
+        app.stop()
+
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (Thread.getAllStackTraces().keys.any { it.isAlive && it.name.startsWith(executorName) } && System.nanoTime() < deadline) {
+            Thread.sleep(20)
+        }
+        assertThat(Thread.getAllStackTraces().keys.none { it.isAlive && it.name.startsWith(executorName) }).isTrue()
     }
 }

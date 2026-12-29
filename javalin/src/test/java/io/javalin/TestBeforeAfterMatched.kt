@@ -14,9 +14,11 @@ import io.javalin.testing.TestDependency
 import io.javalin.testing.TestUtil
 
 import kong.unirest.HttpResponse
+import kong.unirest.HttpMethod
 import org.assertj.core.api.Assertions.assertThat
 import io.javalin.http.staticfiles.AliasCheck
 import org.junit.jupiter.api.Test
+import java.util.concurrent.atomic.AtomicReference
 
 class TestBeforeAfterMatched {
 
@@ -360,6 +362,22 @@ class TestBeforeAfterMatched {
         app.unsafe.routes.beforeMatched { it.result(it.endpoints().matchedHttpEndpoint()?.path ?: "null") }
         app.unsafe.routes.get("/users/{id}") { }
         assertThat(http.getBody("/users/123")).isEqualTo("/users/{id}")
+    }
+
+    @Test
+    fun `HEAD answered by GET exposes the GET endpoint and path params in beforeMatched`() = TestUtil.test { app, http ->
+        val observed = AtomicReference<Pair<String?, Map<String, String>>>()
+        app.unsafe.routes.beforeMatched { ctx ->
+            observed.set(ctx.endpoints().matchedHttpEndpoint()?.path to ctx.pathParamMap())
+        }
+        app.unsafe.routes.get("/items/{id}") { it.result("item") }
+
+        assertThat(http.get("/items/7").status).isEqualTo(200)
+        assertThat(observed.get()).isEqualTo("/items/{id}" to mapOf("id" to "7"))
+
+        observed.set(null)
+        assertThat(http.call(HttpMethod.HEAD, "/items/7").status).isEqualTo(200)
+        assertThat(observed.get()).isEqualTo("/items/{id}" to mapOf("id" to "7"))
     }
 
     @Test

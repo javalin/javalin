@@ -7,10 +7,12 @@
 
 package io.javalin.staticfiles
 
+import com.sun.management.UnixOperatingSystemMXBean
 import io.javalin.config.JavalinConfig
 import io.javalin.http.ContentType
 import io.javalin.http.Header
 import io.javalin.http.HttpStatus.NOT_FOUND
+import io.javalin.http.HttpStatus.NOT_MODIFIED
 import io.javalin.http.HttpStatus.OK
 import io.javalin.http.HttpStatus.UNAUTHORIZED
 import io.javalin.http.UnauthorizedResponse
@@ -33,6 +35,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.util.*
@@ -133,6 +136,18 @@ class TestStaticFiles {
     fun `static files are served with a Content-Length header`() = testStaticFiles(defaultStaticResourceApp) { _, http ->
         val response = http.get("/html.html", mapOf(Header.ACCEPT_ENCODING to "null")) // no compression, so length is exact
         assertThat(response.headers.getFirst(Header.CONTENT_LENGTH)).isEqualTo(response.body.toByteArray().size.toString())
+    }
+
+    @Test
+    fun `static files match If-None-Match lists, star and both forms of the ETag`() = testStaticFiles(defaultStaticResourceApp) { _, http ->
+        val etag = http.get("/html.html").headers.getFirst(Header.ETAG)
+        assertThat(etag).startsWith("W/")
+        listOf(etag, etag.removePrefix("W/"), "\"other\", $etag", "\"other\",${etag.removePrefix("W/")}", "*").forEach { ifNoneMatch ->
+            val response = http.get("/html.html", mapOf(Header.IF_NONE_MATCH to ifNoneMatch))
+            assertThat(response.httpCode()).describedAs(ifNoneMatch).isEqualTo(NOT_MODIFIED)
+            assertThat(response.headers.getFirst(Header.ETAG)).describedAs(ifNoneMatch).isEqualTo(etag)
+        }
+        assertThat(http.get("/html.html", mapOf(Header.IF_NONE_MATCH to "\"other\"")).httpCode()).isEqualTo(OK)
     }
 
     @Test
@@ -247,6 +262,18 @@ class TestStaticFiles {
         assertThat(http.get("/url-prefix/subdir/index.html").httpCode()).isEqualTo(OK)
         assertThat(http.get("/url-prefixsubdir/index.html").httpCode()).isEqualTo(NOT_FOUND)
         assertThat(http.get("/url-prefixsubdir").httpCode()).isEqualTo(NOT_FOUND)
+    }
+
+    @Test
+    fun `serving a classpath file does not leak file descriptors`() {
+        val os = ManagementFactory.getOperatingSystemMXBean()
+        org.junit.jupiter.api.Assumptions.assumeTrue(os is UnixOperatingSystemMXBean)
+        testStaticFiles({ cfg -> cfg.staticFiles.add("/public", Location.CLASSPATH) }) { _, http ->
+            assertThat(http.get("/html.html").httpCode()).isEqualTo(OK)
+            val before = (os as UnixOperatingSystemMXBean).openFileDescriptorCount
+            val mostLeaked = (1..100).maxOf { http.get("/html.html"); os.openFileDescriptorCount - before }
+            assertThat(mostLeaked).isLessThan(50)
+        }
     }
 
     @Test

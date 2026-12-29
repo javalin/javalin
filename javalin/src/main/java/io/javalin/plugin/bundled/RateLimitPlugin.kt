@@ -1,5 +1,6 @@
 package io.javalin.plugin.bundled
 
+import io.javalin.config.JavalinState
 import io.javalin.http.Context
 import io.javalin.http.HttpResponseException
 import io.javalin.http.HttpStatus
@@ -16,6 +17,10 @@ class RateLimitPlugin(userConfig: Consumer<Config>? = null) : ContextPlugin<Rate
 
     private val limiters = ConcurrentHashMap<TimeUnit, RateLimiter>()
     private val executor: ScheduledExecutorService = ConcurrencyUtil.newSingleThreadScheduledExecutor(pluginConfig.executorName)
+
+    override fun onInitialize(state: JavalinState) {
+        state.events.serverStopped { executor.shutdownNow() }
+    }
 
     override fun createExtension(context: Context): Extension = Extension(context)
 
@@ -83,7 +88,7 @@ class RateLimitPlugin(userConfig: Consumer<Config>? = null) : ContextPlugin<Rate
         fun incrementCounter(ctx: Context, requestLimit: Int) {
             keyToRequestCount.compute(keyFunction(ctx)) { _, count ->
                 when {
-                    count == null -> 1
+                    count == null -> if (requestLimit > 0) 1 else throw exceptionFunction(requestLimit, timeUnit)
                     count < requestLimit -> count + 1
                     else -> throw exceptionFunction(requestLimit, timeUnit)
                 }

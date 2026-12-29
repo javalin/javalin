@@ -178,7 +178,8 @@ open class JavalinServletContext(
 
     override fun redirect(location: String, status: HttpStatus) {
         header(Header.LOCATION, location).status(status).result("Redirected")
-        if (endpoint().method == HandlerType.BEFORE || endpoint().method == HandlerType.BEFORE_MATCHED) {
+        val method = endpoints.list().lastOrNull()?.method
+        if (method == HandlerType.BEFORE || method == HandlerType.BEFORE_MATCHED || method == HandlerType.WEBSOCKET_BEFORE_UPGRADE) {
             tasks.removeIf { it.skipOnExceptionAndRedirect }
         }
     }
@@ -212,7 +213,8 @@ open class JavalinServletContext(
 
 // this header is semicolon separated, like: "text/html; charset=UTF-8"
 fun getRequestCharset(ctx: Context) = ctx.req().getHeader(Header.CONTENT_TYPE)?.let { value ->
-    value.split(";").find { it.trim().startsWith("charset", ignoreCase = true) }?.let { it.split("=")[1].trim().removeSurrounding("\"") }
+    value.split(";").find { it.trim().startsWith("charset", ignoreCase = true) }
+        ?.split("=")?.getOrNull(1)?.trim()?.removeSurrounding("\"")?.takeIf { it.isNotEmpty() }
 }
 
 fun splitKeyValueStringAndGroupByKey(string: String, charset: String): Map<String, List<String>> =
@@ -246,7 +248,8 @@ fun acceptsHtml(ctx: Context) =
     ctx.header(Header.ACCEPT)?.contains(ContentType.HTML) == true
 
 fun Context.isLocalhost() = try {
-    URI.create(this.url()).toURL().host.let { it == "localhost" || it == "127.0.0.1" }
+    URI.create(this.url()).toURL().host.let { it == "localhost" || it == "127.0.0.1" } &&
+        this.ip().removeSurrounding("[", "]").let { it.startsWith("127.") || it.startsWith("::ffff:127.") || it == "::1" || it == "0:0:0:0:0:0:0:1" }
 } catch (_: Exception) {
     false
 }
@@ -255,13 +258,13 @@ const val SESSION_CACHE_KEY_PREFIX = "javalin-session-attribute-cache-"
 
 fun cacheAndSetSessionAttribute(key: String, value: Any?, req: HttpServletRequest) {
     req.setAttribute("$SESSION_CACHE_KEY_PREFIX$key", value)
-    req.session.setAttribute(key, value)
+    if (value == null) req.getSession(false)?.removeAttribute(key) else req.session.setAttribute(key, value)
 }
 
 fun <T> getCachedRequestAttributeOrSessionAttribute(key: String, req: HttpServletRequest): T? {
     val cachedAttribute = req.getAttribute("$SESSION_CACHE_KEY_PREFIX$key")
     if (cachedAttribute == null) {
-        req.setAttribute("$SESSION_CACHE_KEY_PREFIX$key", req.session.getAttribute(key))
+        req.setAttribute("$SESSION_CACHE_KEY_PREFIX$key", req.getSession(false)?.getAttribute(key))
     }
     @Suppress("UNCHECKED_CAST")
     return req.getAttribute("$SESSION_CACHE_KEY_PREFIX$key") as T?

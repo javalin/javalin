@@ -7,6 +7,7 @@
 
 package io.javalin
 
+import io.javalin.http.Header
 import io.javalin.http.HttpResponseException
 import io.javalin.http.HttpStatus.INTERNAL_SERVER_ERROR
 import io.javalin.http.HttpStatus.NOT_FOUND
@@ -21,6 +22,15 @@ class TestErrorMapper {
     fun `error-mapper works for 404`() = TestUtil.test { app, http ->
         app.unsafe.routes.error(NOT_FOUND) { it.result("Custom 404 page") }
         assertThat(http.getBody("/unmapped")).isEqualTo("Custom 404 page")
+    }
+
+    @Test
+    fun `error-mapper can redirect an unmatched request`() = TestUtil.test { app, http ->
+        app.unsafe.routes.error(NOT_FOUND) { it.redirect("/home") }
+        http.disableUnirestRedirects()
+        val response = http.get("/unmapped")
+        assertThat(response.status).isEqualTo(302)
+        assertThat(response.headers.getFirst(Header.LOCATION)).isEqualTo("/home")
     }
 
 

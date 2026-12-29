@@ -98,14 +98,9 @@ class MicrometerPlugin @JvmOverloads constructor(
             val status = ctx.res().status.toString()
             val uri = determineUri(ctx, state)
             val exceptionName = if (pluginConfig.tagExceptionName) {
-                ctx.res().getHeader(EXCEPTION_HEADER) ?: "None"
+                ctx.attribute<String>(EXCEPTION_ATTRIBUTE) ?: "None"
             } else {
                 "None"
-            }
-
-            // Clear the exception header after reading it
-            if (pluginConfig.tagExceptionName) {
-                ctx.res().setHeader(EXCEPTION_HEADER, null)
             }
 
             val outcome = determineOutcome(ctx.res().status, exceptionName)
@@ -186,7 +181,7 @@ class MicrometerPlugin @JvmOverloads constructor(
 
     companion object {
         private val logger = LoggerFactory.getLogger(MicrometerPlugin::class.java)
-        private const val EXCEPTION_HEADER = "__micrometer_exception_name"
+        private const val EXCEPTION_ATTRIBUTE = "__micrometer_exception_name"
 
         /**
          * Exception handler that can be used to tag exceptions in metrics.
@@ -195,7 +190,7 @@ class MicrometerPlugin @JvmOverloads constructor(
         @JvmField
         val exceptionHandler = ExceptionHandler<Exception> { e, ctx ->
             val simpleName = e.javaClass.simpleName
-            ctx.header(EXCEPTION_HEADER, simpleName.ifBlank { e.javaClass.name })
+            ctx.attribute(EXCEPTION_ATTRIBUTE, simpleName.ifBlank { e.javaClass.name })
             ctx.status(HttpStatus.INTERNAL_SERVER_ERROR)
         }
 
@@ -206,7 +201,7 @@ class MicrometerPlugin @JvmOverloads constructor(
         @JvmField
         val wsExceptionHandler = WsExceptionHandler<Exception> { e, ctx ->
             val simpleName = e.javaClass.simpleName
-            ctx.attribute(EXCEPTION_HEADER, simpleName.ifBlank { e.javaClass.name })
+            ctx.attribute(EXCEPTION_ATTRIBUTE, simpleName.ifBlank { e.javaClass.name })
         }
     }
 }

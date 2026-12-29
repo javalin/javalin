@@ -35,7 +35,7 @@ object DefaultTasks {
 
         servlet.router.findHttpHandlerEntries(HandlerType.BEFORE_MATCHED, requestUri).forEach { entry ->
             if (willMatch) {
-                val httpHandler = httpHandlerOrNull
+                val httpHandler = httpHandlerOrNull ?: headViaGet
                 httpHandler?.let { ctx.endpoints().matchedHttpEndpointInternal = it.endpoint }
                 submitTask(LAST, Task(skipOnExceptionAndRedirect = true) {
                     if (httpHandler != null && !entry.endpoint.hasPathParams() && httpHandler.endpoint.hasPathParams()) {

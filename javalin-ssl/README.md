@@ -40,7 +40,7 @@ You can pass a config object when registering the plugin
 ```java
 Javalin.create(config->{
     ...  // your Javalin config here
-    config.plugins.register(new SslPlugin(ssl->{
+    config.registerPlugin(new SslPlugin(ssl->{
         ... // your SSL configuration here
         ssl.pemFromPath("/path/to/cert.pem","/path/to/key.pem");
     }));
@@ -55,7 +55,7 @@ Javalin.create { config ->
     config.registerPlugin(SslPlugin{
         ... // your SSL configuration here
         it.pemFromPath("/path/to/cert.pem", "/path/to/key.pem")
-    }
+    })
 }
 ```
 
@@ -68,13 +68,10 @@ host=null;                                                            // Host to
 insecure=true;                                                        // Toggle the default http (insecure) connector
 secure=true;                                                          // Toggle the default https (secure) connector
 http2=true;                                                           // Toggle HTTP/2 Support
-http3=false;                                                          // Toggle HTTP/3 Support
 
 securePort=443;                                                       // Port to use on the SSL (secure) connector (TCP)
 insecurePort=80;                                                      // Port to use on the http (insecure) connector (TCP)
-http3Port=443;                                                        // Port to use on the http3 connector (UDP)
 redirect=false;                                                       // Redirect all http requests to https
-disableHttp3Upgrade=false;                                            // Disable the HTTP/3 upgrade header 
 
 
 
@@ -110,7 +107,7 @@ In contrast to the identity configuration, you can load multiple certificates fr
 By adding a `TrustConfig` to the `SslPlugin` you will enable client certificate verification.
 
 ```java
-config.plugins.register(new SslPlugin(ssl->{
+config.registerPlugin(new SslPlugin(ssl->{
     ssl.pemFromPath("/path/to/cert.pem","/path/to/key.pem"); // Load our identity data
     // Load the client/CA certificate(s)
     ssl.withTrustConfig(trust->{
@@ -141,7 +138,7 @@ Certificate reloading is supported, if you want to replace the certificate you c
 ```kotlin
 // Create the plugin outside the Javalin config to hold a reference to reload it
 val sslPlugin = SslPlugin { 
-    it.loadPemFromPath("/path/to/cert.pem","/path/to/key.pem");
+    it.pemFromPath("/path/to/cert.pem","/path/to/key.pem");
     it.insecurePort = 8080; // any other config you want to change
 }
 
