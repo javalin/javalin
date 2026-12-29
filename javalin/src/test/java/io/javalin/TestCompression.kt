@@ -180,6 +180,16 @@ class TestCompression {
     }
 
     @Test
+    fun `honours quality values in Accept-Encoding`() {
+        val strategy = CompressionStrategy(null, Gzip())
+        assertThat(strategy.findMatchingCompressor("gzip;q=0.8")?.encoding()).isEqualTo("gzip")
+        assertThat(strategy.findMatchingCompressor("gzip ; q=1.0")?.encoding()).isEqualTo("gzip")
+        assertThat(strategy.findMatchingCompressor("gzip;q=0")).isNull()
+        assertThat(strategy.findMatchingCompressor("gzip;q=0.000")).isNull()
+        assertThat(strategy.findMatchingCompressor("br, gzip;q=0")).isNull()
+    }
+
+    @Test
     fun `doesn't compress when response is too small`() = testStaticFiles(customCompressionConfig(tinyLength + 1)) { app, http ->
         app.addTestEndpoints()
         Unirest.get(http.origin + "/tiny").header(Header.ACCEPT_ENCODING, "br, gzip").asString().let { response -> // dynamic

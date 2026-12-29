@@ -168,9 +168,20 @@ class CompressionStrategy(brotli: Brotli? = null, gzip: Gzip? = null, zstd: Zstd
     }
 
     fun findMatchingCompressor(encodingHeaderValue: String): Compressor? {
+        // Accept-Encoding entries may carry parameters, most importantly the quality
+        // value: "gzip;q=0.8" still accepts gzip, while "gzip;q=0" means gzip is
+        // not acceptable at all (RFC 9110, section 12.5.3).
         val supportedCompressors = encodingHeaderValue
             .split(",")
-            .map { it.trim() }
+            .mapNotNull { entry ->
+                val parts = entry.split(";")
+                val type = parts.first().trim()
+                val quality = parts.drop(1)
+                    .map { it.trim() }
+                    .firstOrNull { it.startsWith("q=", ignoreCase = true) }
+                    ?.substringAfter('=')?.trim()?.toDoubleOrNull()
+                if (type.isEmpty() || quality == 0.0) null else type
+            }
 
         val compressor = getPreferredCompressorForSupportedCompressors(supportedCompressors)
 
