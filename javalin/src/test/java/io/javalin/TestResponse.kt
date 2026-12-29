@@ -332,6 +332,18 @@ class TestResponse {
     }
 
     @Test
+    fun `seekable - audio, video range close to the end of the file stops at the requested position`() = TestUtil.test { app, http ->
+        app.unsafe.routes.get("/seekable-end") { it.writeSeekableStream(getSeekableInput(repeats = 50), ContentType.VIDEO_MPEG.toString()) }
+        listOf("0-1" to "aa", "49-50" to "ab", "140-145" to "cccccc").forEach { (range, expectedBody) ->
+            val response = Unirest.get(http.origin + "/seekable-end").header(Header.RANGE, "bytes=$range").asString()
+            assertThat(response.httpCode()).describedAs(range).isEqualTo(HttpStatus.PARTIAL_CONTENT)
+            assertThat(response.headers.getFirst(Header.CONTENT_RANGE)).describedAs(range).isEqualTo("bytes $range/150")
+            assertThat(response.headers.getFirst(Header.CONTENT_LENGTH)).describedAs(range).isEqualTo("${expectedBody.length}")
+            assertThat(response.body).describedAs(range).isEqualTo(expectedBody)
+        }
+    }
+
+    @Test
     fun `seekable - range starting after the end returns 416`() = TestUtil.test { app, http ->
         app.unsafe.routes.get("/seekable-416") { it.writeSeekableStream(getSeekableInput(), ContentType.VIDEO_MPEG.toString()) }
         val total = SeekableWriter.chunkSize * 3

@@ -26,7 +26,8 @@ class Emitter(private var response: HttpServletResponse) {
                 write("event: $sanitizedEvent$NEW_LINE")
             }
             data.buffered().reader().useLines {
-                it.forEach { line -> write("data: $line$NEW_LINE") }
+                // Browsers ignore events without a data field, so empty data still needs one line
+                it.ifEmpty { sequenceOf("") }.forEach { line -> write("data: $line$NEW_LINE") }
             }
 
             write(NEW_LINE)

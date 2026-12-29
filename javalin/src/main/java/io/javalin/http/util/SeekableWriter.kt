@@ -30,8 +30,8 @@ object SeekableWriter {
         val (from, requestedTo) = requestedRange
         val to = when {
             isAudioOrVideoFile -> when {
-                from + chunkSize > totalBytes -> totalBytes - 1 // chunk bigger than file, write all
-                requestedTo != null -> requestedTo // chunk smaller than file, to/from specified
+                requestedTo != null -> requestedTo // to/from specified
+                from + chunkSize > totalBytes -> totalBytes - 1 // chunk bigger than rest of file, write all
                 else -> from + chunkSize - 1
             }
             else -> (totalBytes - 1)

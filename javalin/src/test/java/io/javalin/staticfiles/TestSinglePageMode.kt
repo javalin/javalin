@@ -126,6 +126,18 @@ class TestSinglePageMode {
     }
 
     @Test
+    fun `SinglePageHandler uses the most specific root regardless of registration order`() = TestUtil.test(Javalin.create {
+        it.spaRoot.addFile("/", "/public/html.html")
+        it.spaRoot.addFile("/admin", "/public/protected/secret.html")
+        it.spaRoot.addHandler("/special") { ctx -> ctx.result("Special custom handler works") }
+    }) { _, http ->
+        assertThat(http.htmlGet("/not-a-path").body).contains("HTML works")
+        assertThat(http.htmlGet("/admin").body).contains("Secret file")
+        assertThat(http.htmlGet("/admin/not-a-path").body).contains("Secret file")
+        assertThat(http.htmlGet("/special/not-a-path").body).contains("Special custom handler works")
+    }
+
+    @Test
     fun `SinglePageHandler root with a trailing slash does not match the path without it`() = TestUtil.test(Javalin.create {
         it.spaRoot.addFile("/admin/", "/public/protected/secret.html")
     }) { _, http ->

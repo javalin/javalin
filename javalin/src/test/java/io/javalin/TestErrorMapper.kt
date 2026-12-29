@@ -29,6 +29,7 @@ class TestErrorMapper {
         app.unsafe.routes.error(NOT_FOUND) { it.redirect("/home") }
         http.disableUnirestRedirects()
         val response = http.get("/unmapped")
+        http.enableUnirestRedirects()
         assertThat(response.status).isEqualTo(302)
         assertThat(response.headers.getFirst(Header.LOCATION)).isEqualTo("/home")
     }
