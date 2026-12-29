@@ -27,6 +27,12 @@ internal object CorsUtils {
         val originToAnalyze = if (hasWildcard) originWithoutWildcard else origin
         try {
             val uri = URI(originToAnalyze).parseServerAuthority()
+            if (uri.scheme.isNullOrEmpty() || uri.host.isNullOrEmpty()) {
+                return false
+            }
+            if (uri.port != -1 && uri.port !in 1..65535) {
+                return false
+            }
             if (uri.path.isNullOrEmpty().not()) {
                 return false
             }
@@ -54,19 +60,23 @@ internal object CorsUtils {
 
         require(uri.scheme != null) { "Scheme is required!" }
 
+        // scheme and host are case-insensitive (RFC 6454 / RFC 3986), normalize
+        // so a client origin like HTTPS://EXAMPLE.COM matches the configured
+        // https://example.com (allowHost already lowercases the server side)
+        val scheme = uri.scheme.lowercase(Locale.ROOT)
         val host: String = if (hasWildcard) {
-            "*." + uri.host
+            "*." + uri.host.lowercase(Locale.ROOT)
         } else {
-            uri.host
+            uri.host.lowercase(Locale.ROOT)
         }
 
-        val port = when (uri.scheme to uri.port) {
+        val port = when (scheme to uri.port) {
             "https" to -1 -> 443
             "http" to -1 -> 80
             else -> uri.port
         }
 
-        return OriginParts(uri.scheme, host, port)
+        return OriginParts(scheme, host, port)
     }
 
     internal fun addSchemeIfMissing(host: String, defaultScheme: String): String {
