@@ -72,7 +72,7 @@ open class RedirectToLowercasePathPlugin : Plugin<Void>() {
             }
 
             ctx.redirect(
-                location = ctx.contextPath() + lowercasePath + (ctx.queryString()?.let { "?$it" } ?: ""),
+                location = ctx.contextPath() + "/" + lowercasePath.trimStart('/') + (ctx.queryString()?.let { "?$it" } ?: ""),
                 status = MOVED_PERMANENTLY
             )
         }

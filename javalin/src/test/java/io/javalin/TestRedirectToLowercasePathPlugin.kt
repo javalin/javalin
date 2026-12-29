@@ -145,6 +145,16 @@ class TestRedirectToLowercasePathPlugin {
     }
 
     @Test
+    fun `redirect path always starts with a single slash`() = TestUtil.test(testApp) { app, http ->
+        app.unsafe.routes.get("/<path>/files") { it.status(IM_A_TEAPOT) }
+        http.disableUnirestRedirects()
+        val response = http.get("//evil.com/FILES")
+        http.enableUnirestRedirects()
+        assertThat(response.httpCode()).isEqualTo(MOVED_PERMANENTLY)
+        assertThat(response.headers.getFirst(Header.LOCATION)).isEqualTo("/evil.com/files")
+    }
+
+    @Test
     fun `plugin does nothing if lowercase path not found`() = TestUtil.test(testApp) { app, http ->
         app.unsafe.routes.get("/banana") { it.status(IM_A_TEAPOT) }
         http.disableUnirestRedirects()
