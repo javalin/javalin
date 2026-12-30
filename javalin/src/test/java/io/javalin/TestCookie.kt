@@ -165,6 +165,21 @@ class TestCookie {
     }
 
     @Test
+    fun `cookies with the same name but a different path or domain are all sent`() = TestUtil.test { app, http ->
+        app.unsafe.routes.get("/clear-cookies") {
+            it.removeCookie("s")
+            it.cookie(Cookie("s", "", path = "/", maxAge = 0, domain = "example.com"))  // same name and path, other domain
+            it.cookie(Cookie("p", "1", path = "/a"))
+            it.cookie(Cookie("p", "2", path = "/b"))  // same name, other path
+        }
+        val cookies = http.get("/clear-cookies").headers[Header.SET_COOKIE]!!
+        assertThat(cookies.filter { it.startsWith("s=") }).hasSize(2)
+        assertThat(cookies.filter { it.startsWith("s=") }).anyMatch { it.contains("Domain=example.com", ignoreCase = true) }
+        assertThat(cookies.filter { it.startsWith("s=") }).anyMatch { !it.contains("Domain=", ignoreCase = true) }
+        assertThat(cookies.filter { it.startsWith("p=") }).containsExactly("p=1; Path=/a", "p=2; Path=/b")
+    }
+
+    @Test
     fun `can set samesite easily`() = TestUtil.test { app, http ->
         app.unsafe.routes.get("/create-cookie") { it.cookie(Cookie("Test", "Tast", sameSite = SameSite.STRICT)) }
         val cookie = http.get("/create-cookie").headers.getFirst(Header.SET_COOKIE)
