@@ -14,6 +14,7 @@ import io.javalin.util.DependencyUtil
 import io.javalin.util.JavalinLogger
 import io.javalin.util.Util
 import io.javalin.util.javalinLazy
+import kotlin.LazyThreadSafetyMode.SYNCHRONIZED
 import java.io.InputStream
 import java.io.OutputStream
 import java.lang.reflect.Type
@@ -25,9 +26,9 @@ class JavalinJackson(
     private val useVirtualThreads: Boolean = false,
 ) : JsonMapper {
 
-    private val pipedStreamExecutor: PipedStreamExecutor by javalinLazy { PipedStreamExecutor(useVirtualThreads) }
+    private val pipedStreamExecutor: PipedStreamExecutor by javalinLazy(SYNCHRONIZED) { PipedStreamExecutor(useVirtualThreads) }
 
-    private val mapperDelegate: Lazy<Any> = javalinLazy {
+    private val mapperDelegate: Lazy<Any> = javalinLazy(SYNCHRONIZED) {
         if (!Util.classExists(CoreDependency.JACKSON.testClass)) {
             val message =
                 """|It looks like you don't have an object mapper configured.

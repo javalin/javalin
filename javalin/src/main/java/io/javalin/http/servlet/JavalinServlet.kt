@@ -16,6 +16,7 @@ import io.javalin.http.util.AsyncUtil.isAsync
 import io.javalin.http.util.AsyncUtil.newAsyncListener
 import io.javalin.http.util.ETagGenerator
 import io.javalin.util.javalinLazy
+import kotlin.LazyThreadSafetyMode.SYNCHRONIZED
 import jakarta.servlet.http.HttpServlet
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -32,7 +33,7 @@ class JavalinServlet(val cfg: JavalinState) : HttpServlet() {
 
     val requestLifecycle = cfg.servletRequestLifecycle.toList()
     val router = cfg.internalRouter
-    private val servletContextConfig by javalinLazy { JavalinServletContextConfig.of(cfg) }
+    private val servletContextConfig by javalinLazy(SYNCHRONIZED) { JavalinServletContextConfig.of(cfg) }
 
     override fun service(request: HttpServletRequest, response: HttpServletResponse) {
         handle(JavalinServletRequest(request), response)

@@ -28,6 +28,7 @@ import io.javalin.rendering.FileRenderer.Companion.FileRendererKey
 import io.javalin.rendering.NotImplementedRenderer
 import io.javalin.router.InternalRouter
 import io.javalin.util.javalinLazy
+import kotlin.LazyThreadSafetyMode.SYNCHRONIZED
 import io.javalin.validation.Validation
 import io.javalin.validation.Validation.Companion.ValidationKey
 import io.javalin.validation.Validation.Companion.addValidationExceptionMapper
@@ -71,14 +72,14 @@ class JavalinState {
     @JvmField val eventManager = EventManager()
     @JvmField val wsRouter = WsRouter(router)
     @JvmField var internalRouter = InternalRouter(wsRouter, eventManager, router, jetty)
-    @JvmField var jsonMapper: Lazy<JsonMapper> = javalinLazy { JavalinJackson(null, concurrency.useVirtualThreads) }
+    @JvmField var jsonMapper: Lazy<JsonMapper> = javalinLazy(SYNCHRONIZED) { JavalinJackson(null, concurrency.useVirtualThreads) }
     @JvmField var appDataManager = AppDataManager()
     @JvmField var pluginManager = PluginManager(this)
     @JvmField var httpRequestLoggers: MutableList<RequestLogger> = mutableListOf()
     @JvmField var wsRequestLogger: WsConfig? = null
     @JvmField var resourceHandler: ResourceHandler? = null
     @JvmField var singlePageHandler = SinglePageHandler()
-    @JvmField var servlet: Lazy<ServletEntry> = javalinLazy { createJettyServletWithWebsocketsIfAvailable(this) ?: ServletEntry(servlet = JavalinServlet(this)) }
+    @JvmField var servlet: Lazy<ServletEntry> = javalinLazy(SYNCHRONIZED) { createJettyServletWithWebsocketsIfAvailable(this) ?: ServletEntry(servlet = JavalinServlet(this)) }
     @JvmField var jettyInternal = JettyInternalConfig()
     @JvmField var servletRequestLifecycle = mutableListOf(
         DefaultTasks.BEFORE,
@@ -93,7 +94,7 @@ class JavalinState {
         servletRequestLifecycle = lifecycle.toMutableList()
     }
     fun resourceHandler(resourceHandler: ResourceHandler) { this.resourceHandler = resourceHandler }
-    fun jsonMapper(jsonMapper: JsonMapper) { this.jsonMapper = javalinLazy { jsonMapper } }
+    fun jsonMapper(jsonMapper: JsonMapper) { this.jsonMapper = lazyOf(jsonMapper) }
     fun fileRenderer(fileRenderer: FileRenderer) = appData(FileRendererKey, fileRenderer)
     fun <CFG> registerPlugin(plugin: Plugin<CFG>): Plugin<CFG> = plugin.also { pluginManager.register(plugin) }
     fun <T : Any?> appData(key: Key<T>, value: T) = appDataManager.register(key, value)

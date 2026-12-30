@@ -7,6 +7,7 @@ import io.javalin.util.DependencyUtil
 import io.javalin.util.JavalinLogger
 import io.javalin.util.Util
 import io.javalin.util.javalinLazy
+import kotlin.LazyThreadSafetyMode.SYNCHRONIZED
 import java.io.BufferedWriter
 import java.io.InputStream
 import java.io.InputStreamReader
@@ -20,7 +21,7 @@ open class JavalinGson(
     private val useVirtualThreads: Boolean = false,
 ) : JsonMapper {
 
-    private val pipedStreamExecutor: PipedStreamExecutor by javalinLazy { PipedStreamExecutor(useVirtualThreads) }
+    private val pipedStreamExecutor: PipedStreamExecutor by javalinLazy(SYNCHRONIZED) { PipedStreamExecutor(useVirtualThreads) }
 
     init {
         if (!Util.classExists(CoreDependency.GSON.testClass)) {

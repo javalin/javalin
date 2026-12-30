@@ -8,8 +8,9 @@ package io.javalin.config
 import io.javalin.http.util.AsyncExecutor
 import io.javalin.util.ConcurrencyUtil
 import io.javalin.util.javalinLazy
+import kotlin.LazyThreadSafetyMode.SYNCHRONIZED
 
 class ConcurrencyConfig {
     @JvmField var useVirtualThreads = false
-    @JvmField var executor = javalinLazy { AsyncExecutor(ConcurrencyUtil.executorService("JavalinDefaultAsyncThreadPool", useVirtualThreads)) }
+    @JvmField var executor = javalinLazy(SYNCHRONIZED) { AsyncExecutor(ConcurrencyUtil.executorService("JavalinDefaultAsyncThreadPool", useVirtualThreads)) }
 }

@@ -12,6 +12,7 @@ import io.javalin.util.DependencyUtil
 import io.javalin.util.JavalinLogger
 import io.javalin.util.Util
 import io.javalin.util.javalinLazy
+import kotlin.LazyThreadSafetyMode.SYNCHRONIZED
 import tools.jackson.core.StreamWriteFeature
 import tools.jackson.databind.JacksonModule
 import tools.jackson.databind.SerializationFeature
@@ -30,9 +31,9 @@ class JavalinJackson3(
 
     private var mapperInstance: Jackson3Mapper? = null
 
-    private val pipedStreamExecutor: PipedStreamExecutor by javalinLazy { PipedStreamExecutor(useVirtualThreads) }
+    private val pipedStreamExecutor: PipedStreamExecutor by javalinLazy(SYNCHRONIZED) { PipedStreamExecutor(useVirtualThreads) }
 
-    private val mapperDelegate: Lazy<Any> = javalinLazy {
+    private val mapperDelegate: Lazy<Any> = javalinLazy(SYNCHRONIZED) {
         if (!Util.classExists(CoreDependency.JACKSON3.testClass)) {
             val message =
                 """|It looks like you don't have Jackson 3 dependency on classpath.

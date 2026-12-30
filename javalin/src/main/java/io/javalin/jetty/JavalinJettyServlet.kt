@@ -16,6 +16,7 @@ import io.javalin.http.servlet.Task
 import io.javalin.router.Endpoint
 import io.javalin.security.Roles
 import io.javalin.util.javalinLazy
+import kotlin.LazyThreadSafetyMode.SYNCHRONIZED
 import io.javalin.websocket.WsConnection
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -34,7 +35,7 @@ internal const val upgradeContextKey = "javalin-ws-upgrade-context"
 class JavalinJettyServlet(val cfg: JavalinState) : JettyWebSocketServlet() {
 
     private val httpServlet = JavalinServlet(cfg)
-    private val servletContextConfig by javalinLazy { JavalinServletContextConfig.of(cfg) }
+    private val servletContextConfig by javalinLazy(SYNCHRONIZED) { JavalinServletContextConfig.of(cfg) }
 
     override fun configure(factory: JettyWebSocketServletFactory) { // this is called once, before everything
         cfg.jettyInternal.wsFactoryConfigs.forEach{ it.accept(factory) }
