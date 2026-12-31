@@ -26,7 +26,10 @@ object ETagGenerator {
         }
 
         if (serverEtag == null && generatorEnabled && ctx.method() == GET && resultStream is ByteArrayInputStream) {
-            val generatedEtag = Util.checksumAndReset(resultStream)
+            // RFC 9110 section 8.8.3: an entity-tag must be enclosed in double quotes,
+            // so the raw checksum is only ever used in its quoted form, both for the header
+            // and for the comparison against If-None-Match.
+            val generatedEtag = "\"${Util.checksumAndReset(resultStream)}\""
             ctx.header(Header.ETAG, generatedEtag)
 
             if (canReturnNotModified && ifNoneMatchMatches(clientEtag, generatedEtag)) {
