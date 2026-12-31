@@ -126,8 +126,11 @@ class JavalinServlet(val cfg: JavalinState) : HttpServlet() {
         } catch (throwable: Throwable) {
             router.handleHttpUnexpectedThrowable(res(), throwable) // handle any unexpected error, e.g. write failure
         } finally {
-            if (outputStreamWrapper.isInitialized()) outputStream().close() // close initialized output wrappers
-            if (isAsync()) req().asyncContext.complete() // guarantee completion of async context to eliminate the possibility of hanging connections
+            try {
+                if (outputStreamWrapper.isInitialized()) outputStream().close() // close initialized output wrappers, fails if the client has disconnected
+            } finally {
+                if (isAsync()) req().asyncContext.complete() // guarantee completion of async context to eliminate the possibility of hanging connections
+            }
         }
     }
 

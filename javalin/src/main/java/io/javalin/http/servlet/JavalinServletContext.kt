@@ -29,6 +29,7 @@ import io.javalin.util.javalinLazy
 import jakarta.servlet.ServletOutputStream
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import java.io.FilterOutputStream
 import java.io.InputStream
 import java.net.URI
 import java.net.URLDecoder
@@ -207,7 +208,12 @@ open class JavalinServletContext(
 
     override fun writeJsonStream(stream: Stream<*>) {
         minSizeForCompression = 0
-        cfg.jsonMapper.writeToOutputStream(stream, this.contentType(ContentType.APPLICATION_JSON).outputStream())
+        // JSON libraries flush after every element, which is slow and hurts compression
+        val unflushedStream = object : FilterOutputStream(this.contentType(ContentType.APPLICATION_JSON).outputStream()) {
+            override fun write(bytes: ByteArray, offset: Int, length: Int) = out.write(bytes, offset, length)
+            override fun flush() {}
+        }
+        cfg.jsonMapper.writeToOutputStream(stream, unflushedStream)
     }
 }
 

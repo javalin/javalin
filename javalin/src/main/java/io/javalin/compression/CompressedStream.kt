@@ -15,10 +15,12 @@ internal class CompressedOutputStream(
     private val originStream = ctx.res().outputStream
     private var compressedStream: OutputStream? = null
     private var isCompressionDecisionMade = false
+    private var isClosed = false
 
     private fun maybeCreateCompressionStreamOnFirstWrite(length: Int) {
         if (!isCompressionDecisionMade) {
-            val isCompressionAllowed = !ctx.res().containsHeader(Header.CONTENT_ENCODING) &&
+            val isCompressionAllowed = !ctx.res().isCommitted && // too late to send Content-Encoding
+                !ctx.res().containsHeader(Header.CONTENT_ENCODING) &&
                 compression.allowsForCompression(ctx.res().contentType)
             val isCompressionDesired = length >= minSizeForCompression
             if (isCompressionAllowed && isCompressionDesired) {
@@ -44,7 +46,17 @@ internal class CompressedOutputStream(
 
     override fun setWriteListener(writeListener: WriteListener?) = originStream.setWriteListener(writeListener)
     override fun isReady(): Boolean = originStream.isReady
+
+    override fun flush() {
+        if (!isClosed) { // brotli and zstd throw if they are flushed after close
+            maybeCreateCompressionStreamOnFirstWrite(0) // flushing sends the headers, so it can't be decided later
+            compressedStream?.flush()
+        }
+        originStream.flush()
+    }
+
     override fun close() {
+        isClosed = true
         compressedStream?.close()
     }
 
