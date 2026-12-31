@@ -1,8 +1,8 @@
 name: Cleanup Performance Preview
 
 on:
-  # pull_request_target so fork PRs get the secret too; safe because no PR code is checked out
-  pull_request_target:
+  # fork PRs do not get the secret, so their previews have to be cleaned up manually
+  pull_request:
     types:
       - closed
 
