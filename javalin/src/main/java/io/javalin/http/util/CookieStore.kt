@@ -45,12 +45,16 @@ class CookieStore(val ctx: Context) {
     }
 
     private fun deserialize(cookie: String?): MutableMap<String, Any> = when {
-        !cookie.isNullOrEmpty() -> ctx.jsonMapper().fromJsonString(String(decoder.decode(cookie)))
+        // The cookie value is client-controlled, so a malformed or tampered
+        // value must not fail the request; treat it as an empty store.
+        !cookie.isNullOrEmpty() -> runCatching {
+            ctx.jsonMapper().fromJsonString<MutableMap<String, Any>>(String(decoder.decode(cookie), Charsets.UTF_8))
+        }.getOrNull() ?: mutableMapOf()
         else -> mutableMapOf()
     }
 
     private fun serialize(map: MutableMap<String, Any>): String =
-        encoder.encodeToString(ctx.jsonMapper().toJsonString(map).toByteArray())
+        encoder.encodeToString(ctx.jsonMapper().toJsonString(map).toByteArray(Charsets.UTF_8))
 
     companion object {
         var COOKIE_NAME = "javalin-cookie-store"
