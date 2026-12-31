@@ -99,6 +99,22 @@ class TestCookieStore {
     }
 
     @Test
+    fun `cookieStore ignores malformed cookie values`() = TestUtil.test { app, http ->
+        app.unsafe.routes.get("/cookie-reader") { ctx ->
+            ctx.result("stored: " + ctx.cookieStore().get<Any>("test-object"))
+        }
+        // Not valid Base64
+        assertThat(http.getBody("/cookie-reader", mapOf(Header.COOKIE to "${CookieStore.COOKIE_NAME}=!!!")))
+            .isEqualTo("stored: null")
+        // Valid Base64, but not JSON ("not json")
+        assertThat(http.getBody("/cookie-reader", mapOf(Header.COOKIE to "${CookieStore.COOKIE_NAME}=bm90IGpzb24=")))
+            .isEqualTo("stored: null")
+        // Valid Base64 and JSON, but not an object ("null")
+        assertThat(http.getBody("/cookie-reader", mapOf(Header.COOKIE to "${CookieStore.COOKIE_NAME}=bnVsbA==")))
+            .isEqualTo("stored: null")
+    }
+
+    @Test
     fun `cookieStore cookie should not be duplicated`() = TestUtil.test { app, http ->
         app.unsafe.routes.get("/test") { ctx ->
             ctx.cookieStore().set("first", "hello")
