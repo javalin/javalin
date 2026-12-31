@@ -352,6 +352,7 @@ interface Context {
      * Gets the output stream you can write to.
      * This stream by default uses compression specified in the Javalin configuration.
      * If you're looking for the servlet's raw, uncompressed output stream, use `ctx.res().outputStream`.
+     * Flushing the stream commits the response, so the status and headers can't be changed after that.
      * @see [HttpServletResponse.getOutputStream]
      */
     fun outputStream(): ServletOutputStream

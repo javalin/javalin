@@ -21,6 +21,10 @@ import io.javalin.http.ContentType
 import io.javalin.http.Handler
 import io.javalin.http.Header
 import io.javalin.http.staticfiles.Location
+import io.javalin.http.util.AsyncUtil
+import io.javalin.json.JavalinGson
+import io.javalin.json.JavalinJackson
+import io.javalin.json.JavalinJackson3
 import io.javalin.staticfiles.testStaticFiles
 import io.javalin.testing.TestDependency
 import io.javalin.testing.TestUtil
@@ -34,7 +38,11 @@ import org.assertj.core.api.Assertions.assertThatExceptionOfType
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIf
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.io.OutputStream
+import java.net.Socket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 import kotlin.streams.asStream
 import com.aayushatharva.brotli4j.decoder.BrotliInputStream as Brotli4jInputStream
@@ -514,6 +522,21 @@ class TestCompression {
         }
     }
 
+    @Test
+    fun `writeJsonStream doesn't flush the elements`() {
+        listOf(JavalinJackson(), JavalinJackson3(), JavalinGson()).forEach { mapper ->
+            TestUtil.test(Javalin.create {
+                it.jsonMapper(mapper)
+                it.routes.get("/") { ctx -> ctx.writeJsonStream(listOf("a", "b").stream()) }
+                it.routes.after { ctx -> ctx.header("Committed", ctx.res().isCommitted.toString()) }
+            }) { _, http ->
+                val response = getResponse(http.origin, "/", "null")
+                assertThat(response.header("Committed")).isEqualTo("false")
+                assertThat(response.body!!.string()).isEqualTo("""["a","b"]""")
+            }
+        }
+    }
+
     private fun buildSampleJson(chunksOf20Chars: Int): String {
         val obj = """{"value":123456789}""" // 19 chars, will be 20 with comma
         return List(chunksOf20Chars) { obj }.joinToString(",", "[", "]")
@@ -625,6 +648,102 @@ class TestCompression {
     }
 
     @Test
+    fun `flush sends the data written to outputStream so far`() {
+        val firstChunk = "a".repeat(2_000)
+        // not "br", because Brotli4jInputStream holds back data until it has read more input
+        listOf("null", "gzip", "zstd").forEach { encoding ->
+            val firstChunkReceived = CountDownLatch(1)
+            var receivedBeforeEnd = false
+            TestUtil.test(Javalin.create {
+                it.http.compressionStrategy = CompressionStrategy(null, Gzip(), Zstd())
+                it.routes.get("/") { ctx ->
+                    ctx.outputStream().write(firstChunk.toByteArray())
+                    ctx.outputStream().flush()
+                    receivedBeforeEnd = firstChunkReceived.await(3, TimeUnit.SECONDS)
+                    ctx.outputStream().write("end".toByteArray())
+                }
+            }) { _, http ->
+                val response = getResponse(http.origin, "/", encoding)
+                assertThat(response.header(Header.CONTENT_ENCODING) ?: "null").isEqualTo(encoding)
+                val body = decompressedStream(response)
+                val received = ByteArray(firstChunk.length).also { buffer -> body.readNBytes(buffer, 0, buffer.size) }
+                assertThat(String(received)).isEqualTo(firstChunk)
+                firstChunkReceived.countDown()
+                assertThat(String(body.readBytes())).isEqualTo("end")
+            }
+            assertThat(receivedBeforeEnd).describedAs("first chunk received before the end of the response ($encoding)").isTrue()
+        }
+    }
+
+    @Test
+    fun `only compresses when it can still be decided before the response is committed`() = TestUtil.test(Javalin.create {
+        it.http.compressionStrategy = CompressionStrategy.GZIP
+        it.routes.get("/flush") { ctx ->
+            ctx.outputStream().flush()
+            ctx.outputStream().write(sampleJson10k.toByteArray())
+        }
+        it.routes.get("/forced") { ctx ->
+            ctx.minSizeForCompression(0)
+            ctx.outputStream().flush()
+            ctx.outputStream().write(sampleJson10k.toByteArray())
+        }
+        it.routes.get("/flush-buffer") { ctx ->
+            ctx.res().flushBuffer()
+            ctx.result(sampleJson10k)
+        }
+    }) { _, http ->
+        listOf("/flush", "/flush-buffer").forEach { path ->
+            val response = getResponse(http.origin, path, "gzip")
+            assertThat(response.header(Header.CONTENT_ENCODING)).isNull()
+            assertThat(response.body!!.string()).isEqualTo(sampleJson10k)
+        }
+        assertValidGzipResponse(http.origin, "/forced")
+    }
+
+    @Test
+    fun `async request is completed when the client disconnects from a compressed stream`() {
+        val completed = CountDownLatch(1)
+        TestUtil.test(Javalin.create {
+            it.http.compressionStrategy = CompressionStrategy.GZIP
+            it.routes.get("/") { ctx ->
+                ctx.async {
+                    ctx.req().asyncContext.addListener(AsyncUtil.newAsyncListener(onComplete = { completed.countDown() }))
+                    while (true) { // until the write fails
+                        ctx.outputStream().write(sampleJson10k.toByteArray())
+                        ctx.outputStream().flush()
+                        Thread.sleep(10)
+                    }
+                }
+            }
+        }) { app, _ ->
+            Socket("localhost", app.port()).use { socket ->
+                socket.getOutputStream().write("GET / HTTP/1.1\r\nHost: localhost\r\nAccept-Encoding: gzip\r\n\r\n".toByteArray())
+                socket.getInputStream().read()
+            }
+            assertThat(completed.await(5, TimeUnit.SECONDS)).isTrue()
+        }
+    }
+
+    @Test
+    fun `outputStream can be flushed after it is closed`() {
+        listOf("null", "gzip", "br", "zstd").forEach { encoding ->
+            var failure: Throwable? = null
+            TestUtil.test(Javalin.create {
+                it.http.compressionStrategy = CompressionStrategy(Brotli(), Gzip(), Zstd())
+                it.routes.get("/") { ctx ->
+                    ctx.outputStream().use { out -> out.write(sampleJson10k.toByteArray()) }
+                    failure = runCatching { ctx.outputStream().flush() }.exceptionOrNull()
+                }
+            }) { _, http ->
+                val response = getResponse(http.origin, "/", encoding)
+                assertThat(response.header(Header.CONTENT_ENCODING) ?: "null").isEqualTo(encoding)
+                assertThat(response.body!!.bytes()).isNotEmpty()
+            }
+            assertThat(failure).describedAs(encoding).isNull()
+        }
+    }
+
+    @Test
     @EnabledIf("brotliAvailable")
     fun `assure preferred compressor is respected (br)`() = testStaticFiles(preferredCompressorsConfig(listOf(
         CompressionType.BR, CompressionType.GZIP
@@ -716,6 +835,15 @@ class TestCompression {
         val decompressed = String(zstdInputStream.readBytes())
         val uncompressedResponse = getResponse(origin, url, "null").body!!.string()
         assertThat(decompressed).isEqualTo(uncompressedResponse)
+    }
+
+    private fun decompressedStream(response: Response): InputStream {
+        val stream = response.body!!.byteStream()
+        return when (response.header(Header.CONTENT_ENCODING)) {
+            "gzip" -> GZIPInputStream(stream)
+            "zstd" -> ZstdInputStream(stream)
+            else -> stream
+        }
     }
 
     // we need to use okhttp, because unirest omits the content-encoding header

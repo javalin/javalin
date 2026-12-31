@@ -14,7 +14,7 @@ class GzipCompressor(val level: Int) : Compressor {
     override fun compress(out: OutputStream) = LeveledGzipStream(out, level)
 }
 
-class LeveledGzipStream(out: OutputStream, level: Int) : GZIPOutputStream(out) {
+class LeveledGzipStream(out: OutputStream, level: Int) : GZIPOutputStream(out, true) { // syncFlush, so that flush() sends the pending data
     init {
         this.def.setLevel(level)
     }
