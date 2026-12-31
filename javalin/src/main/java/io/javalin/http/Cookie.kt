@@ -79,11 +79,26 @@ fun HttpServletResponse.setJavalinCookie(javalinCookie: Cookie) {
     }
     this.addCookie(cookie) // we rely on this method for formatting the cookie header
     (this.getHeaders(Header.SET_COOKIE) ?: listOf()).toMutableList().let { cookies -> // mutable list of all cookies
-        cookies.removeIf { it.startsWith("${cookie.name}=") && !it.contains(cookie.value) } // remove old cookie if duplicate name
+        val newCookieIndex = cookies.indexOfLast { it.startsWith("${cookie.name}=") } // addCookie appends the new cookie
+        val newCookieScope = cookies.getOrNull(newCookieIndex)?.cookieScope()
+        cookies.indices.reversed()
+            .filter { it != newCookieIndex && cookies[it].startsWith("${cookie.name}=") && cookies[it].cookieScope() == newCookieScope }
+            .forEach { cookies.removeAt(it) } // remove old cookie if duplicate name, path and domain
         cookies.removeFirstOrNull()?.let { first -> this.setHeader(Header.SET_COOKIE, first.addSameSite(javalinCookie)) } // remove first cookie and use it to clear the header
         cookies.forEach { remaining -> this.addHeader(Header.SET_COOKIE, remaining.addSameSite(javalinCookie)) } // add all remaining cookies
     }
 
+}
+
+/**
+ * The path and domain of a Set-Cookie header value. A browser keeps cookies with the same
+ * name but a different path or domain apart, so only a cookie with the same name, path
+ * and domain is a duplicate.
+ */
+private fun String.cookieScope(): Pair<String?, String?> {
+    val attributes = split(';').drop(1).map { it.trim() }
+    fun attribute(name: String) = attributes.firstOrNull { it.startsWith("$name=", ignoreCase = true) }?.substringAfter('=')
+    return attribute("Path") to attribute("Domain")?.lowercase()
 }
 
 fun HttpServletResponse.removeCookie(name: String, path: String?) =
