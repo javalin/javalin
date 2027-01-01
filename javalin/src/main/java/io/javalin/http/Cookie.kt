@@ -112,6 +112,6 @@ fun String.addSameSite(cookie: Cookie): String {
     // Only add SameSite to this cookie's own Set-Cookie line — setJavalinCookie re-emits
     // every existing line, so without the name guard a later cookie's SameSite would leak
     // onto earlier cookies that didn't specify one.
-    if (cookie.sameSite == null || !this.startsWith("${cookie.name}=") || this.contains(SAME_SITE)) return this
+    if (cookie.sameSite == null || !this.startsWith("${cookie.name}=") || this.cookieScope() != (cookie.path to cookie.domain?.lowercase()) || this.contains(SAME_SITE)) return this
     return "$this; ${cookie.sameSite}"
 }
