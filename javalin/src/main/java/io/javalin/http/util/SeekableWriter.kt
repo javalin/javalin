@@ -5,7 +5,6 @@ import io.javalin.http.Header
 import io.javalin.http.HttpStatus
 import java.io.InputStream
 import java.io.OutputStream
-import kotlin.math.min
 
 object SeekableWriter {
     var chunkSize = 128000
@@ -29,28 +28,16 @@ object SeekableWriter {
         }
         val (from, requestedTo) = requestedRange
         val to = when {
-            isAudioOrVideoFile -> when {
-                requestedTo != null -> requestedTo // to/from specified
-                from + chunkSize > totalBytes -> totalBytes - 1 // chunk bigger than rest of file, write all
-                else -> from + chunkSize - 1
-            }
-            else -> (totalBytes - 1)
-        }
-        val contentLength = when {
-            isAudioOrVideoFile -> min(to - from + 1, totalBytes)
-            else -> (totalBytes - from)
+            requestedTo != null -> requestedTo // to/from specified
+            isAudioOrVideoFile && from + chunkSize <= totalBytes -> from + chunkSize - 1 // media is sent in chunks
+            else -> totalBytes - 1 // write all
         }
 
-        val status = when {
-            isAudioOrVideoFile -> HttpStatus.PARTIAL_CONTENT
-            else -> HttpStatus.OK
-        }
-
-        ctx.status(status)
+        ctx.status(HttpStatus.PARTIAL_CONTENT)
         ctx.header(Header.CONTENT_TYPE, contentType)
         ctx.header(Header.ACCEPT_RANGES, "bytes")
         ctx.header(Header.CONTENT_RANGE, "bytes $from-$to/$totalBytes")
-        ctx.header(Header.CONTENT_LENGTH, contentLength.toString())
+        ctx.header(Header.CONTENT_LENGTH, "${to - from + 1}")
         uncompressedStream.write(inputStream, from, to)
     }
 
