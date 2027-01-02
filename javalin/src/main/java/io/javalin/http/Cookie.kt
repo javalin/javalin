@@ -84,8 +84,8 @@ fun HttpServletResponse.setJavalinCookie(javalinCookie: Cookie) {
         cookies.indices.reversed()
             .filter { it != newCookieIndex && cookies[it].startsWith("${cookie.name}=") && cookies[it].cookieScope() == newCookieScope }
             .forEach { cookies.removeAt(it) } // remove old cookie if duplicate name, path and domain
-        cookies.removeFirstOrNull()?.let { first -> this.setHeader(Header.SET_COOKIE, first.addSameSite(javalinCookie)) } // remove first cookie and use it to clear the header
-        cookies.forEach { remaining -> this.addHeader(Header.SET_COOKIE, remaining.addSameSite(javalinCookie)) } // add all remaining cookies
+        cookies.removeFirstOrNull()?.let { first -> this.setHeader(Header.SET_COOKIE, first.addSameSite(javalinCookie, newCookieScope)) } // remove first cookie and use it to clear the header
+        cookies.forEach { remaining -> this.addHeader(Header.SET_COOKIE, remaining.addSameSite(javalinCookie, newCookieScope)) } // add all remaining cookies
     }
 
 }
@@ -108,10 +108,10 @@ fun HttpServletResponse.removeCookie(name: String, path: String?) =
         this.secure = name.startsWith("__Secure-") || name.startsWith("__Host-")
     })
 
-fun String.addSameSite(cookie: Cookie): String {
+fun String.addSameSite(cookie: Cookie, scope: Pair<String?, String?>? = cookie.path to cookie.domain?.lowercase()): String {
     // Only add SameSite to this cookie's own Set-Cookie line — setJavalinCookie re-emits
     // every existing line, so without the name guard a later cookie's SameSite would leak
     // onto earlier cookies that didn't specify one.
-    if (cookie.sameSite == null || !this.startsWith("${cookie.name}=") || this.contains(SAME_SITE)) return this
+    if (cookie.sameSite == null || !this.startsWith("${cookie.name}=") || this.cookieScope() != scope || this.contains(SAME_SITE)) return this
     return "$this; ${cookie.sameSite}"
 }
