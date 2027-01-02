@@ -262,7 +262,19 @@ class TestResponse {
         assertThat(response.headers.getFirst(Header.CONTENT_RANGE)).isEqualTo("bytes ${SeekableWriter.chunkSize}-${avaliable-1}/${avaliable}")
         assertThat(response.headers.getFirst(Header.CONTENT_LENGTH).toInt()).isEqualTo(avaliable-SeekableWriter.chunkSize)
         assertThat(input.closedLatch.await(2, TimeUnit.SECONDS)).isTrue()
-        assertThat(response.httpCode()).isEqualTo(HttpStatus.OK)
+        assertThat(response.httpCode()).isEqualTo(HttpStatus.PARTIAL_CONTENT)
+    }
+
+    @Test
+    fun `seekable - non audio and video range returns only the requested bytes`() = TestUtil.test { app, http ->
+        app.unsafe.routes.get("/seekable-noaudiovideo-3") { it.writeSeekableStream(getSeekableInput(repeats = 50), ContentType.APPLICATION_OCTET_STREAM.toString()) }
+        listOf("0-1" to "aa", "49-50" to "ab", "148-149" to "cc").forEach { (range, expectedBody) ->
+            val response = Unirest.get(http.origin + "/seekable-noaudiovideo-3").header(Header.RANGE, "bytes=$range").asString()
+            assertThat(response.httpCode()).describedAs(range).isEqualTo(HttpStatus.PARTIAL_CONTENT)
+            assertThat(response.headers.getFirst(Header.CONTENT_RANGE)).describedAs(range).isEqualTo("bytes $range/150")
+            assertThat(response.headers.getFirst(Header.CONTENT_LENGTH)).describedAs(range).isEqualTo("${expectedBody.length}")
+            assertThat(response.body).describedAs(range).isEqualTo(expectedBody)
+        }
     }
 
     @Test
