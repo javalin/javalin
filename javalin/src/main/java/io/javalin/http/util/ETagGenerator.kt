@@ -26,7 +26,8 @@ object ETagGenerator {
         }
 
         if (serverEtag == null && generatorEnabled && ctx.method() == GET && resultStream is ByteArrayInputStream) {
-            val generatedEtag = Util.checksumAndReset(resultStream)
+            // RFC 9110 section 8.8.3: an entity-tag must be quoted, and a checksum is only a weak validator
+            val generatedEtag = "W/\"${Util.checksumAndReset(resultStream)}\""
             ctx.header(Header.ETAG, generatedEtag)
 
             if (canReturnNotModified && ifNoneMatchMatches(clientEtag, generatedEtag)) {
