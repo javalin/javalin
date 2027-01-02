@@ -214,6 +214,13 @@ class TestCookie {
         assertThat(cookies).containsExactly("session=1; Path=/a", "session=2; Path=/b; SameSite=Strict")
     }
 
+    @Test
+    fun `samesite is applied to a cookie with an empty path`() = TestUtil.test { app, http ->
+        app.unsafe.routes.get("/create-cookie") { it.cookie(Cookie("session", "1", path = "", sameSite = SameSite.STRICT)) }
+        val cookie = http.get("/create-cookie").headers.getFirst(Header.SET_COOKIE)
+        assertThat(cookie).isEqualTo("session=1; SameSite=Strict")
+    }
+
     private fun cookieIsEffectivelyRemoved(cookie: String, path: String): Boolean {
         val parts = cookie.split(";")
         val pathMatches = parts[1].split("=")[1].trim() == path
