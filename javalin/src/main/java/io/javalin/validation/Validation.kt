@@ -38,7 +38,13 @@ class Validation(private val validationConfig: ValidationConfig = ValidationConf
 
     fun <T> validator(fieldName: String, typedValue: T?): Validator<T?> =
          Validator(Params(fieldName, null, null, typedValue) { null })
+    internal fun <T : Any> listValidator(fieldName: String, clazz: Class<T>, values: List<String>): Validator<List<T>?> {
+        val items = values.map { validator(fieldName, clazz, it) }
 
+        return Validator<List<T>?>(Params(fieldName) {
+            items.map { it.get() }
+        }).also { it.stringValues = values }
+    }
     companion object {
         @JvmField
         val ValidationKey = Key<Validation>("javalin-validation")
