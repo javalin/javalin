@@ -4,6 +4,7 @@ import io.javalin.compression.CompressionStrategy
 import io.javalin.compression.Compressor
 import io.javalin.http.Context
 import io.javalin.http.Header
+import io.javalin.http.servlet.urlDecode
 import io.javalin.router.exception.isClientAbortException
 import io.javalin.security.RouteRole
 import io.javalin.util.JavalinLogger
@@ -62,7 +63,7 @@ class JavalinStaticResourceHandler : ResourceHandler {
         if (isAliasedStaticPath(target)) return null
         return handlers.asSequence()
             .filterNot { it.config.skipFileFunction?.invoke(ctx.req()) == true }
-            .mapNotNull { handler -> resourcePathInHostedPath(target, handler.config.hostedPath)?.let { handler to it } }
+            .mapNotNull { handler -> resourcePathInHostedPath(target, handler.config.hostedPath)?.let { decodeResourcePath(it) }?.let { handler to it } }
             .find { (handler, resourcePath) -> handler.getResource(resourcePath) != null }
     }
 
@@ -110,3 +111,12 @@ class JavalinStaticResourceHandler : ResourceHandler {
         mimeType in strategy.allowedMimeTypes || strategy.excludedMimeTypes.none { mimeType.contains(it, ignoreCase = true) }
 }
 
+// Encoded slashes and backslashes, encoded characters which don't need it in a path (RFC 3986 section 3.3), lower case hex digits
+private val NON_CANONICAL_ENCODING = Regex("%(?:2[146-9A-CF]|3[ABD]|40|5C|.?[a-f])")
+
+/**
+ * Decodes the [resourcePath] of a request, or returns null if the path is normally encoded differently.
+ * Like in [isAliasedStaticPath], such aliases are not served.
+ */
+private fun decodeResourcePath(resourcePath: String): String? =
+    if (NON_CANONICAL_ENCODING.containsMatchIn(resourcePath)) null else runCatching { urlDecode(resourcePath) }.getOrNull()
