@@ -14,6 +14,9 @@ import io.javalin.util.Util
 import io.javalin.util.javalinLazy
 import kotlin.LazyThreadSafetyMode.SYNCHRONIZED
 import tools.jackson.core.StreamWriteFeature
+import tools.jackson.core.exc.InputCoercionException
+import tools.jackson.core.exc.StreamReadException
+import tools.jackson.databind.DatabindException
 import tools.jackson.databind.JacksonModule
 import tools.jackson.databind.SerializationFeature
 import tools.jackson.databind.cfg.DateTimeFeature
@@ -27,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper as Jackson3Mapper
 class JavalinJackson3(
     private var jsonMapper: Jackson3Mapper? = null,
     private val useVirtualThreads: Boolean = false,
-) : JsonMapper {
+) : JsonMapper, MalformedJsonDetector {
 
     private var mapperInstance: Jackson3Mapper? = null
 
@@ -68,6 +71,11 @@ class JavalinJackson3(
         mapper.writer().writeValuesAsArray(outputStream).use { sequenceWriter ->
             stream.forEach { sequenceWriter.write(it) }
         }
+    }
+
+    override fun isMalformedJson(e: Exception): Boolean {
+        val error = if (e.javaClass == DatabindException::class.java) e.cause else e
+        return error is StreamReadException && error !is InputCoercionException
     }
 
     override fun <T : Any> fromJsonString(json: String, targetType: Type): T =

@@ -25,6 +25,7 @@ import io.javalin.http.util.CookieStore
 import io.javalin.http.util.MultipartUtil
 import io.javalin.http.util.SeekableWriter
 import io.javalin.json.JsonMapper
+import io.javalin.json.readRequestBody
 import io.javalin.plugin.ContextPlugin
 import io.javalin.rendering.FileRenderer.Companion.FileRendererKey
 import io.javalin.router.Endpoint
@@ -150,7 +151,7 @@ interface Context {
 
     /** Maps a JSON body to a Java/Kotlin class using the registered [io.javalin.json.JsonMapper] */
     fun <T> bodyAsClass(type: Type): T =  when {
-        isJson() || !strictContentTypes() -> jsonMapper().fromJsonString(body(), type)
+        isJson() || !strictContentTypes() -> jsonMapper().readRequestBody { it.fromJsonString(body(), type) }
         else -> throw BadRequestResponse("Content-Type is not application/json")
     }
 
@@ -159,7 +160,7 @@ interface Context {
 
     /** Maps a JSON body to a Java/Kotlin class using the registered [io.javalin.json.JsonMapper] */
     fun <T> bodyStreamAsClass(type: Type): T = when {
-        isJson() || !strictContentTypes() -> jsonMapper().fromJsonStream(req().inputStream, type)
+        isJson() || !strictContentTypes() -> jsonMapper().readRequestBody { it.fromJsonStream(req().inputStream, type) }
         else -> throw BadRequestResponse("Content-Type is not application/json")
     }
 

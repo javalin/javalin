@@ -6,6 +6,8 @@
 
 package io.javalin.json
 
+import io.javalin.http.BadRequestResponse
+import io.javalin.http.HttpResponseException
 import java.io.InputStream
 import java.io.OutputStream
 import java.lang.reflect.Type
@@ -66,6 +68,18 @@ interface JsonMapper {
     }
 
 }
+
+internal interface MalformedJsonDetector {
+    fun isMalformedJson(e: Exception): Boolean
+}
+
+internal fun <T> JsonMapper.readRequestBody(read: (JsonMapper) -> T): T =
+    try {
+        read(this)
+    } catch (e: Exception) {
+        if (e is HttpResponseException || this !is MalformedJsonDetector || !isMalformedJson(e)) throw e
+        throw BadRequestResponse("Invalid JSON").apply { initCause(e) }
+    }
 
 @OptIn(ExperimentalStdlibApi::class)
 inline fun <reified T : Any> JsonMapper.toJsonString(obj: T): String = toJsonString(obj, typeOf<T>().javaType)
