@@ -94,7 +94,9 @@ class MicrometerPlugin @JvmOverloads constructor(
 
     private fun recordHttpMetrics(ctx: Context, executionTimeMs: Float, state: JavalinState) {
         try {
-            val method = ctx.method().toString()
+            // "UNKNOWN" if there are no routes for the method, so clients can't create a timer per made-up name
+            val isKnownMethod = ctx.method() in HandlerType.values() || state.internalRouter.findHttpHandlerEntries(ctx.method()).isNotEmpty()
+            val method = if (isKnownMethod) ctx.method().name else "UNKNOWN"
             val status = ctx.res().status.toString()
             val uri = determineUri(ctx, state)
             val exceptionName = if (pluginConfig.tagExceptionName) {
@@ -137,7 +139,7 @@ class MicrometerPlugin @JvmOverloads constructor(
         }
 
         // Try to find matched path
-        val handlerType = HandlerType.findOrCreate(ctx.method().toString())
+        val handlerType = HandlerType.findOrDefault(ctx.method().toString())
         if (handlerType != null) {
             val matchedPath = state.internalRouter.findHttpHandlerEntries(handlerType, pathInfo)
                 .firstOrNull()
