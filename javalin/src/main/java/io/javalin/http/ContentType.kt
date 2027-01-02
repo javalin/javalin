@@ -50,7 +50,7 @@ enum class ContentType(
     AUDIO_OGA("audio/ogg", true, "oga"),
     AUDIO_OPUS("audio/opus", true, "opus"),
     AUDIO_WAV("audio/wav", true, "wav"),
-    AUDIO_WEBA("audio/weba", true, "waba"),
+    AUDIO_WEBA("audio/webm", true, "weba"),
 
     /* Video */
 
