@@ -2,14 +2,19 @@ package io.javalin.http
 
 import io.javalin.Javalin
 import io.javalin.http.HttpStatus.OK
+import io.javalin.http.staticfiles.JavalinStaticResourceHandler
+import io.javalin.http.staticfiles.Location
+import io.javalin.jetty.JettyResourceHandler
 import io.javalin.testing.TestUtil
 import io.javalin.testing.httpCode
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import java.io.File
 import java.util.stream.Stream
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -52,6 +57,24 @@ class ContentTypeTest {
             assertThat(response.httpCode()).isEqualTo(OK)
             assertThat(response.body).contains("# Hello Markdown!")
             assertThat(response.headers.getFirst(Header.CONTENT_TYPE)).isEqualTo("")
+        }
+    }
+
+    @Test
+    fun `weba files are served as WebM audio`(@TempDir dir: File) {
+        File(dir, "sound.weba").writeText("weba")
+        listOf(JavalinStaticResourceHandler(), JettyResourceHandler()).forEach { handler ->
+            val app = Javalin.create { config ->
+                config.resourceHandler(handler)
+                config.staticFiles.add {
+                    it.directory = dir.canonicalPath
+                    it.location = Location.EXTERNAL
+                    if (handler is JettyResourceHandler) it.mimeTypes.add(ContentType.AUDIO_WEBA)
+                }
+            }
+            TestUtil.test(app) { _, http ->
+                assertThat(http.get("/sound.weba").headers.getFirst(Header.CONTENT_TYPE)).isEqualTo("audio/webm")
+            }
         }
     }
 
