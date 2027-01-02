@@ -263,7 +263,7 @@ class MicrometerPluginTest {
 
         val notFoundCountGeneric = meterRegistry.get("http.server.requests")
             .tag("uri", "NOT_FOUND")
-            .tag("method", "POSTS")
+            .tag("method", "UNKNOWN")
             .tag("exception", "None")
             .tag("status", "404")
             .tag("outcome", "CLIENT_ERROR")
