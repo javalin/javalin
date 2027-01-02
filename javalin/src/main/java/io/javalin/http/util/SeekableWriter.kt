@@ -16,8 +16,7 @@ object SeekableWriter {
         if (requestedRange == null) {
             ctx.header(Header.CONTENT_TYPE, contentType)
             ctx.header(Header.CONTENT_LENGTH, "$totalBytes")
-            inputStream.transferTo(uncompressedStream)
-            inputStream.close()
+            inputStream.use { it.transferTo(uncompressedStream) }
             return@async
         }
         if (requestedRange == UNSATISFIABLE) {

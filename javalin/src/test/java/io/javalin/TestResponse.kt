@@ -29,6 +29,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FilterInputStream
+import java.io.IOException
 import java.util.*
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -298,6 +299,17 @@ class TestResponse {
         assertThat(response.body.length).isEqualTo(available)
         assertThat(input.closedLatch.await(2, TimeUnit.SECONDS)).isTrue()
         assertThat(response.headers).matches({ it.containsKey(Header.ACCEPT_RANGES) }, "contains accept-ranges header")
+    }
+
+    @Test
+    fun `seekable - input stream is closed when a no-range download fails`() = TestUtil.test { app, http ->
+        val input = getSeekableInput()
+        val failing = object : FilterInputStream(input) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int = throw IOException()
+        }
+        app.unsafe.routes.get("/seekable-failing") { it.writeSeekableStream(failing, ContentType.PLAIN) }
+        http.get("/seekable-failing")
+        assertThat(input.closedLatch.await(2, TimeUnit.SECONDS)).isTrue()
     }
 
     @Test
